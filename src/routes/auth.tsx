@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { BookOpen, GraduationCap, Users } from "lucide-react";
+import { BookOpen, GraduationCap, Library, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { rollToEmail } from "@/lib/members.functions";
@@ -30,7 +30,7 @@ const schema = z.object({
   name: z.string().trim().max(100).optional(),
 });
 
-type Who = "student" | "staff";
+type Who = "student" | "staff" | "librarian";
 
 /** Sign-in accepts an email or a roll/staff number (mapped to a synthetic email). */
 function toLoginEmail(id: string) {
@@ -48,8 +48,10 @@ function AuthPage() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
-  const idLabel = who === "staff" ? "Staff ID number or email" : "Roll number or email";
-  const idPlaceholder = who === "staff" ? "e.g. STF-014" : "e.g. 21CS001";
+  const idLabel =
+    who === "librarian" ? "Email" : who === "staff" ? "Staff ID number or email" : "Roll number or email";
+  const idPlaceholder =
+    who === "librarian" ? "e.g. librarian@school.edu" : who === "staff" ? "e.g. STF-014" : "e.g. 21CS001";
 
   async function goHome() {
     const { data: lib } = await supabase.rpc("is_librarian");
@@ -89,9 +91,16 @@ function AuthPage() {
   /** Confirm the signed-in account matches the kind chosen on this screen. */
   async function checkWho(loginId: string) {
     if (!who) return;
+    const { data: lib } = await supabase.rpc("is_librarian");
+    if (who === "librarian") {
+      if (!lib) {
+        await supabase.auth.signOut();
+        throw new Error("This account is not a librarian — go back and choose Student or Staff / Teacher.");
+      }
+      return;
+    }
     // Email-based accounts (staff/librarians who registered by email) are exempt.
     if (loginId.includes("@")) return;
-    const { data: lib } = await supabase.rpc("is_librarian");
     if (lib) return;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
@@ -134,7 +143,9 @@ function AuthPage() {
                 ? "Who is signing in?"
                 : who === "student"
                   ? "Student sign-in."
-                  : "Staff / teacher sign-in."
+                  : who === "staff"
+                    ? "Staff / teacher sign-in."
+                    : "Librarian sign-in."
               : "New accounts start as student members."}
           </p>
           {sent ? (
@@ -165,6 +176,17 @@ function AuthPage() {
                   <span className="block text-sm text-muted-foreground">Sign in with your staff ID</span>
                 </span>
               </button>
+              <button
+                type="button"
+                onClick={() => { setWho("librarian"); setError(null); }}
+                className="flex items-center gap-3 rounded-md border border-border bg-card p-4 text-left transition-colors hover:border-primary/60 hover:bg-accent/50"
+              >
+                <Library className="size-6 shrink-0 text-primary" />
+                <span>
+                  <span className="block font-medium">Librarian</span>
+                  <span className="block text-sm text-muted-foreground">Sign in with your email</span>
+                </span>
+              </button>
               {error && <BlockBanner title={error} />}
             </div>
           ) : (
@@ -180,7 +202,7 @@ function AuthPage() {
                 <Label htmlFor="email">{mode === "in" ? idLabel : "Email"}</Label>
                 <Input
                   id="email"
-                  type={mode === "in" ? "text" : "email"}
+                  type={mode === "in" && who !== "librarian" ? "text" : "email"}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={mode === "in" ? idPlaceholder : undefined}
