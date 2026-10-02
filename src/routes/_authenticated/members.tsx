@@ -149,7 +149,10 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
               id="am-type"
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
               value={form.memberType}
-              onChange={(e) => setForm({ ...form, memberType: e.target.value as "student" | "staff" })}
+              onChange={(e) => {
+                const t = e.target.value as "student" | "staff";
+                setForm({ ...form, memberType: t, className: t === "staff" ? "" : form.className });
+              }}
             >
               <option value="student">Student</option>
               <option value="staff">Teacher / Staff</option>
