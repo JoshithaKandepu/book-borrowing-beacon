@@ -54,7 +54,7 @@ function Members() {
       title="Members"
       actions={
         <Button size="sm" onClick={() => setAdding(true)}>
-          <UserPlus /> Add student
+          <UserPlus /> Add member
         </Button>
       }
     >
@@ -100,7 +100,7 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const add = useMutation({
     mutationFn: () => addMember({ data: form }),
     onSuccess: (r) => {
-      toast.success(`Added ${form.fullName} — roll ${r.memberCode}`);
+      toast.success(`Added ${form.fullName} — ID ${r.memberCode}`);
       setForm({ fullName: "", roll: "", className: "", memberType: "student", password: "" });
       onOpenChange(false);
       qc.invalidateQueries({ queryKey: ["members"] });
@@ -111,7 +111,7 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>Add student</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Add member</DialogTitle></DialogHeader>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -164,7 +164,7 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
             <p className="text-xs text-muted-foreground">Share this with the student. They sign in with their roll number and this password.</p>
           </div>
           <Button type="submit" className="w-full" disabled={add.isPending}>
-            {add.isPending ? "Adding…" : "Add student"}
+            {add.isPending ? "Adding…" : "Add member"}
           </Button>
         </form>
       </DialogContent>
