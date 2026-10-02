@@ -2,16 +2,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Search } from "lucide-react";
+import { Search, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LibrarianShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { errMsg, fmtDate, useMe, type Profile } from "@/lib/library";
+import { addMember } from "@/lib/members.functions";
 
 export const Route = createFileRoute("/_authenticated/members")({
   head: () => ({
