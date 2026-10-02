@@ -124,14 +124,24 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
             <Input id="am-name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} maxLength={100} required />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="am-roll">Roll number</Label>
-              <Input id="am-roll" value={form.roll} onChange={(e) => setForm({ ...form, roll: e.target.value })} maxLength={30} required />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="am-class">Class</Label>
-              <Input id="am-class" value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })} maxLength={40} />
-            </div>
+            {form.memberType === "staff" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="am-roll">Staff ID number</Label>
+                <Input id="am-roll" value={form.roll} onChange={(e) => setForm({ ...form, roll: e.target.value })} maxLength={30} required />
+                <p className="text-xs text-muted-foreground">Staff sign in with this ID number instead of a roll number.</p>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="am-roll">Roll number</Label>
+                  <Input id="am-roll" value={form.roll} onChange={(e) => setForm({ ...form, roll: e.target.value })} maxLength={30} required />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="am-class">Class</Label>
+                  <Input id="am-class" value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })} maxLength={40} />
+                </div>
+              </>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="am-type">Member type</Label>
