@@ -54,7 +54,7 @@ function Members() {
       title="Members"
       actions={
         <Button size="sm" onClick={() => setAdding(true)}>
-          <UserPlus /> Add student
+          <UserPlus /> Add member
         </Button>
       }
     >
@@ -100,7 +100,7 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const add = useMutation({
     mutationFn: () => addMember({ data: form }),
     onSuccess: (r) => {
-      toast.success(`Added ${form.fullName} — roll ${r.memberCode}`);
+      toast.success(`Added ${form.fullName} — ID ${r.memberCode}`);
       setForm({ fullName: "", roll: "", className: "", memberType: "student", password: "" });
       onOpenChange(false);
       qc.invalidateQueries({ queryKey: ["members"] });
@@ -111,7 +111,7 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>Add student</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Add member</DialogTitle></DialogHeader>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -124,14 +124,24 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
             <Input id="am-name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} maxLength={100} required />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="am-roll">Roll number</Label>
-              <Input id="am-roll" value={form.roll} onChange={(e) => setForm({ ...form, roll: e.target.value })} maxLength={30} required />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="am-class">Class</Label>
-              <Input id="am-class" value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })} maxLength={40} />
-            </div>
+            {form.memberType === "staff" ? (
+              <div className="col-span-2 space-y-1.5">
+                <Label htmlFor="am-roll">Staff ID number</Label>
+                <Input id="am-roll" value={form.roll} onChange={(e) => setForm({ ...form, roll: e.target.value })} maxLength={30} required />
+                <p className="text-xs text-muted-foreground">Staff sign in with this ID number instead of a roll number.</p>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="am-roll">Roll number</Label>
+                  <Input id="am-roll" value={form.roll} onChange={(e) => setForm({ ...form, roll: e.target.value })} maxLength={30} required />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="am-class">Class</Label>
+                  <Input id="am-class" value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })} maxLength={40} />
+                </div>
+              </>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="am-type">Member type</Label>
@@ -139,7 +149,10 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
               id="am-type"
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
               value={form.memberType}
-              onChange={(e) => setForm({ ...form, memberType: e.target.value as "student" | "staff" })}
+              onChange={(e) => {
+                const t = e.target.value as "student" | "staff";
+                setForm({ ...form, memberType: t, className: t === "staff" ? "" : form.className });
+              }}
             >
               <option value="student">Student</option>
               <option value="staff">Teacher / Staff</option>
@@ -151,7 +164,7 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
             <p className="text-xs text-muted-foreground">Share this with the student. They sign in with their roll number and this password.</p>
           </div>
           <Button type="submit" className="w-full" disabled={add.isPending}>
-            {add.isPending ? "Adding…" : "Add student"}
+            {add.isPending ? "Adding…" : "Add member"}
           </Button>
         </form>
       </DialogContent>
