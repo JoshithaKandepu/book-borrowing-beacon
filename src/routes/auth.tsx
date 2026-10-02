@@ -91,9 +91,16 @@ function AuthPage() {
   /** Confirm the signed-in account matches the kind chosen on this screen. */
   async function checkWho(loginId: string) {
     if (!who) return;
+    const { data: lib } = await supabase.rpc("is_librarian");
+    if (who === "librarian") {
+      if (!lib) {
+        await supabase.auth.signOut();
+        throw new Error("This account is not a librarian — go back and choose Student or Staff / Teacher.");
+      }
+      return;
+    }
     // Email-based accounts (staff/librarians who registered by email) are exempt.
     if (loginId.includes("@")) return;
-    const { data: lib } = await supabase.rpc("is_librarian");
     if (lib) return;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
