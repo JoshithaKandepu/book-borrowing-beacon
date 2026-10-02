@@ -30,7 +30,7 @@ const schema = z.object({
   name: z.string().trim().max(100).optional(),
 });
 
-type Who = "student" | "staff";
+type Who = "student" | "staff" | "librarian";
 
 /** Sign-in accepts an email or a roll/staff number (mapped to a synthetic email). */
 function toLoginEmail(id: string) {
@@ -48,8 +48,10 @@ function AuthPage() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
-  const idLabel = who === "staff" ? "Staff ID number or email" : "Roll number or email";
-  const idPlaceholder = who === "staff" ? "e.g. STF-014" : "e.g. 21CS001";
+  const idLabel =
+    who === "librarian" ? "Email" : who === "staff" ? "Staff ID number or email" : "Roll number or email";
+  const idPlaceholder =
+    who === "librarian" ? "e.g. librarian@school.edu" : who === "staff" ? "e.g. STF-014" : "e.g. 21CS001";
 
   async function goHome() {
     const { data: lib } = await supabase.rpc("is_librarian");
