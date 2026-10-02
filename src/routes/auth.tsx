@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { BookOpen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
+import { rollToEmail } from "@/lib/members.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,10 +24,15 @@ export const Route = createFileRoute("/auth")({
 });
 
 const schema = z.object({
-  email: z.string().trim().email("Enter a valid email").max(255),
+  email: z.string().trim().min(1, "Enter your email or roll number").max(255),
   password: z.string().min(8, "At least 8 characters").max(72),
   name: z.string().trim().max(100).optional(),
 });
+
+/** Sign-in accepts an email or a roll number (mapped to a synthetic email). */
+function toLoginEmail(id: string) {
+  return id.includes("@") ? id : rollToEmail(id);
+}
 
 function AuthPage() {
   const navigate = useNavigate();
