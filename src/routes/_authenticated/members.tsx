@@ -125,7 +125,7 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
           </div>
           <div className="grid grid-cols-2 gap-3">
             {form.memberType === "staff" ? (
-              <div className="space-y-1.5">
+              <div className="col-span-2 space-y-1.5">
                 <Label htmlFor="am-roll">Staff ID number</Label>
                 <Input id="am-roll" value={form.roll} onChange={(e) => setForm({ ...form, roll: e.target.value })} maxLength={30} required />
                 <p className="text-xs text-muted-foreground">Staff sign in with this ID number instead of a roll number.</p>
