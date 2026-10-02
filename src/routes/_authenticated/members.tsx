@@ -2,16 +2,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Search } from "lucide-react";
+import { Search, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LibrarianShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { errMsg, fmtDate, useMe, type Profile } from "@/lib/library";
+import { addMember } from "@/lib/members.functions";
 
 export const Route = createFileRoute("/_authenticated/members")({
   head: () => ({
@@ -28,6 +30,7 @@ export const Route = createFileRoute("/_authenticated/members")({
 function Members() {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<Profile | null>(null);
+  const [adding, setAdding] = useState(false);
   const data = useQuery({
     queryKey: ["members"],
     queryFn: async () => {
@@ -47,7 +50,14 @@ function Members() {
   }, [data.data, q]);
 
   return (
-    <LibrarianShell title="Members">
+    <LibrarianShell
+      title="Members"
+      actions={
+        <Button size="sm" onClick={() => setAdding(true)}>
+          <UserPlus /> Add student
+        </Button>
+      }
+    >
       <div className="relative mb-3 max-w-md">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, ID, email, class" className="pl-9" />
@@ -78,7 +88,74 @@ function Members() {
         </table>
       </div>
       <MemberSheet member={sel} isLib={!!sel && !!data.data?.roles.some((r) => r.user_id === sel.id)} onClose={() => setSel(null)} />
+      <AddMemberDialog open={adding} onOpenChange={setAdding} />
     </LibrarianShell>
+  );
+}
+
+function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState({ fullName: "", roll: "", className: "", memberType: "student" as "student" | "staff", password: "" });
+
+  const add = useMutation({
+    mutationFn: () => addMember({ data: form }),
+    onSuccess: (r) => {
+      toast.success(`Added ${form.fullName} — roll ${r.memberCode}`);
+      setForm({ fullName: "", roll: "", className: "", memberType: "student", password: "" });
+      onOpenChange(false);
+      qc.invalidateQueries({ queryKey: ["members"] });
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Add student</DialogTitle></DialogHeader>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add.mutate();
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="am-name">Full name</Label>
+            <Input id="am-name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} maxLength={100} required />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="am-roll">Roll number</Label>
+              <Input id="am-roll" value={form.roll} onChange={(e) => setForm({ ...form, roll: e.target.value })} maxLength={30} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="am-class">Class</Label>
+              <Input id="am-class" value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })} maxLength={40} />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="am-type">Member type</Label>
+            <select
+              id="am-type"
+              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+              value={form.memberType}
+              onChange={(e) => setForm({ ...form, memberType: e.target.value as "student" | "staff" })}
+            >
+              <option value="student">Student</option>
+              <option value="staff">Teacher / Staff</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="am-pass">Password</Label>
+            <Input id="am-pass" type="text" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={8} maxLength={72} required />
+            <p className="text-xs text-muted-foreground">Share this with the student. They sign in with their roll number and this password.</p>
+          </div>
+          <Button type="submit" className="w-full" disabled={add.isPending}>
+            {add.isPending ? "Adding…" : "Add student"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

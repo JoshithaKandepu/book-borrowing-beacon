@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { BookOpen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
+import { rollToEmail } from "@/lib/members.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,10 +24,15 @@ export const Route = createFileRoute("/auth")({
 });
 
 const schema = z.object({
-  email: z.string().trim().email("Enter a valid email").max(255),
+  email: z.string().trim().min(1, "Enter your email or roll number").max(255),
   password: z.string().min(8, "At least 8 characters").max(72),
   name: z.string().trim().max(100).optional(),
 });
+
+/** Sign-in accepts an email or a roll number (mapped to a synthetic email). */
+function toLoginEmail(id: string) {
+  return id.includes("@") ? id : rollToEmail(id);
+}
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -52,6 +58,7 @@ function AuthPage() {
     try {
       if (mode === "up") {
         if (!name.trim()) throw new Error("Enter your full name");
+        if (!parsed.data.email.includes("@")) throw new Error("Enter a valid email");
         const { error } = await supabase.auth.signUp({
           email: parsed.data.email,
           password: parsed.data.password,
@@ -60,7 +67,7 @@ function AuthPage() {
         if (error) throw error;
         setSent(true);
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email: parsed.data.email, password: parsed.data.password });
+        const { error } = await supabase.auth.signInWithPassword({ email: toLoginEmail(parsed.data.email), password: parsed.data.password });
         if (error) throw error;
         await goHome();
       }
@@ -103,8 +110,8 @@ function AuthPage() {
                 </div>
               )}
               <div className="space-y-1.5">
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Label htmlFor="email">{mode === "in" ? "Email or roll number" : "Email"}</Label>
+                <Input id="email" type={mode === "in" ? "text" : "email"} value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="password">Password</Label>
