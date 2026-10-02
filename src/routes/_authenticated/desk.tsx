@@ -87,7 +87,7 @@ function Desk() {
         _member_code: memberCode,
         _copy_code: copyCode,
         _override: opts.override,
-        _note: opts.note ?? undefined,
+        ...(opts.note ? { _note: opts.note } : {}),
       });
       if (error) throw error;
       return data as unknown as IssueResult;

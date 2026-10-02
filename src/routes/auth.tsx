@@ -47,7 +47,7 @@ function AuthPage() {
     e.preventDefault();
     setError(null);
     const parsed = schema.safeParse({ email, password, name: mode === "up" ? name : undefined });
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Invalid input");
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Invalid input"); return; }
     setBusy(true);
     try {
       if (mode === "up") {
@@ -73,7 +73,7 @@ function AuthPage() {
 
   async function google() {
     const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-    if (r.error) return toast.error("Google sign-in failed");
+    if (r.error) { toast.error("Google sign-in failed"); return; }
     if (r.redirected) return;
     await goHome();
   }

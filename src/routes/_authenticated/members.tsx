@@ -109,12 +109,12 @@ function MemberSheet({ member, isLib, onClose }: { member: Profile | null; isLib
 
   async function toggleRole() {
     if (isLib) {
-      if (member!.id === me.data?.user.id) return toast.error("You cannot remove your own librarian access");
+      if (member!.id === me.data?.user.id) { toast.error("You cannot remove your own librarian access"); return; }
       const { error } = await supabase.from("user_roles").delete().eq("user_id", member!.id).eq("role", "librarian");
-      if (error) return toast.error(errMsg(error));
+      if (error) { toast.error(errMsg(error)); return; }
     } else {
       const { error } = await supabase.from("user_roles").insert({ user_id: member!.id, role: "librarian" });
-      if (error) return toast.error(errMsg(error));
+      if (error) { toast.error(errMsg(error)); return; }
     }
     toast.success("Role updated");
     qc.invalidateQueries();

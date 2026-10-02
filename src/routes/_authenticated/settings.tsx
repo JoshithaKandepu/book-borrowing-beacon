@@ -48,11 +48,11 @@ function SettingsPage() {
     const patch: Record<string, number> = {};
     for (const f of fields) {
       const n = Number(form[f.k]);
-      if (!Number.isFinite(n) || n < 0 || (f.k === "hold_percent" && n > 100)) return toast.error(`Invalid value for ${f.label}`);
+      if (!Number.isFinite(n) || n < 0 || (f.k === "hold_percent" && n > 100)) { toast.error(`Invalid value for ${f.label}`); return; }
       patch[f.k] = n;
     }
     const { error } = await supabase.from("library_settings").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", 1);
-    if (error) return toast.error(errMsg(error));
+    if (error) { toast.error(errMsg(error)); return; }
     toast.success("Rules updated");
     qc.invalidateQueries({ queryKey: ["settings"] });
   }

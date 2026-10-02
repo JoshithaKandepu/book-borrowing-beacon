@@ -114,7 +114,7 @@ function Fines() {
         confirmLabel={act?.kind === "paid" ? "Mark paid" : "Waive fine"}
         onConfirm={async () => {
           const { error } = await supabase.from("loans").update({ fine_status: act!.kind }).eq("id", act!.id);
-          if (error) return toast.error(errMsg(error));
+          if (error) { toast.error(errMsg(error)); return; }
           toast.success(act!.kind === "paid" ? "Payment recorded" : "Fine waived");
           qc.invalidateQueries();
         }}

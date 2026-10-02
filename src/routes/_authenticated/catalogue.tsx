@@ -142,7 +142,7 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
     const max = existing.reduce((m, c) => Math.max(m, parseInt(c.accession.split("-").pop() ?? "0") || 0), 0);
     const rows = Array.from({ length: n }, (_, i) => ({ book_id: book!.id, accession: `${book!.barcode}-${String(max + i + 1).padStart(3, "0")}` }));
     const { error } = await supabase.from("book_copies").insert(rows);
-    if (error) return toast.error(errMsg(error));
+    if (error) { toast.error(errMsg(error)); return; }
     toast.success(`${n} copies added`);
     refresh();
   }
@@ -237,8 +237,8 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
           open={!!confirm}
           onOpenChange={(o) => !o && setConfirm(null)}
           title={confirm?.title ?? ""}
-          confirmLabel={confirm?.label}
-          onConfirm={() => confirm?.run().catch((e) => toast.error(errMsg(e)))}
+          confirmLabel={confirm?.label ?? "Confirm"}
+          onConfirm={() => { confirm?.run().catch((e) => toast.error(errMsg(e))); }}
         />
       </SheetContent>
     </Sheet>

@@ -75,7 +75,7 @@ function Holds() {
         confirmLabel="Cancel hold"
         onConfirm={async () => {
           const { error } = await supabase.rpc("cancel_hold", { _hold: cancel!.id });
-          if (error) return toast.error(errMsg(error));
+          if (error) { toast.error(errMsg(error)); return; }
           toast.success("Hold cancelled");
           qc.invalidateQueries();
         }}
