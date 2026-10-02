@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { BookOpen, GraduationCap, Users } from "lucide-react";
+import { BookOpen, GraduationCap, Library, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { rollToEmail } from "@/lib/members.functions";
@@ -174,6 +174,17 @@ function AuthPage() {
                 <span>
                   <span className="block font-medium">Staff / Teacher</span>
                   <span className="block text-sm text-muted-foreground">Sign in with your staff ID</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setWho("librarian"); setError(null); }}
+                className="flex items-center gap-3 rounded-md border border-border bg-card p-4 text-left transition-colors hover:border-primary/60 hover:bg-accent/50"
+              >
+                <Library className="size-6 shrink-0 text-primary" />
+                <span>
+                  <span className="block font-medium">Librarian</span>
+                  <span className="block text-sm text-muted-foreground">Sign in with your email</span>
                 </span>
               </button>
               {error && <BlockBanner title={error} />}
