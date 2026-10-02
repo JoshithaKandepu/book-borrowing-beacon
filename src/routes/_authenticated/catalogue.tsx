@@ -1,0 +1,246 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
+import { Plus } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { LibrarianShell } from "@/components/AppShell";
+import { BookSearch, type BookRow } from "@/components/BookSearch";
+import { BlockBanner } from "@/components/BlockBanner";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { errMsg, rupees, useSettings, type Copy } from "@/lib/library";
+
+export const Route = createFileRoute("/_authenticated/catalogue")({
+  head: () => ({
+    meta: [
+      { title: "Catalogue — Shelfmark" },
+      { name: "description", content: "Manage books, copies, locations and thresholds." },
+      { property: "og:title", content: "Catalogue — Shelfmark" },
+      { property: "og:description", content: "Manage books, copies, locations and thresholds." },
+    ],
+  }),
+  component: Catalogue,
+});
+
+const bookSchema = z.object({
+  barcode: z.string().trim().min(1, "Barcode required").max(40),
+  title: z.string().trim().min(1, "Title required").max(200),
+  author: z.string().trim().max(120),
+  published_year: z.coerce.number().int().min(1000).max(2100).nullable(),
+  subject: z.string().trim().max(80),
+  class_level: z.string().trim().max(40),
+  category: z.string().trim().max(60),
+  price: z.coerce.number().positive("Price is required"),
+  location: z.string().trim().min(1, "Location required").max(40),
+  threshold: z.coerce.number().int().min(0).max(1000),
+  source: z.enum(["purchased", "donated"]),
+  copies: z.coerce.number().int().min(1).max(500),
+});
+
+const empty = { barcode: "", title: "", author: "", published_year: "", subject: "", class_level: "", category: "", price: "", location: "", threshold: "2", source: "purchased", copies: "1" };
+
+function Catalogue() {
+  const settings = useSettings();
+  const qc = useQueryClient();
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState<Record<string, string>>(empty);
+  const [err, setErr] = useState<string | null>(null);
+  const [selected, setSelected] = useState<BookRow | null>(null);
+
+  const add = useMutation({
+    mutationFn: async () => {
+      const p = bookSchema.safeParse({ ...form, published_year: form["published_year"] || null });
+      if (!p.success) throw new Error(p.error.issues[0]?.message);
+      const { copies, ...book } = p.data;
+      const { data, error } = await supabase.from("books").insert(book).select().single();
+      if (error) throw error;
+      const rows = Array.from({ length: copies }, (_, i) => ({ book_id: data.id, accession: `${data.barcode}-${String(i + 1).padStart(3, "0")}` }));
+      const { error: e2 } = await supabase.from("book_copies").insert(rows);
+      if (e2) throw e2;
+    },
+    onSuccess: () => { toast.success("Book added"); setAdding(false); setForm(empty); setErr(null); qc.invalidateQueries({ queryKey: ["books"] }); },
+    onError: (e) => setErr(errMsg(e)),
+  });
+
+  const field = (k: string, label: string, type = "text") => (
+    <div className="space-y-1">
+      <Label className="text-xs">{label}</Label>
+      <Input type={type} value={form[k] ?? ""} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="h-8" />
+    </div>
+  );
+
+  return (
+    <LibrarianShell title="Catalogue" actions={<Button size="sm" onClick={() => setAdding(true)}><Plus /> Add book</Button>}>
+      <BookSearch
+        dense
+        holdPercent={settings.data?.hold_percent ?? 30}
+        action={(b) => <Button size="sm" variant="ghost" onClick={() => setSelected(b)}>Manage</Button>}
+      />
+
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader><DialogTitle>Add book</DialogTitle></DialogHeader>
+          {err && <BlockBanner title={err} />}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {field("barcode", "Barcode / unique ID *")}
+            <div className="col-span-2">{field("title", "Title *")}</div>
+            {field("author", "Author")}
+            {field("published_year", "Published year", "number")}
+            {field("subject", "Subject")}
+            {field("class_level", "Class (e.g. Class 4)")}
+            {field("category", "Category (Fiction…)")}
+            {field("price", "Price (₹) *", "number")}
+            {field("location", "Location (S04-R02) *")}
+            {field("threshold", "Scarce threshold", "number")}
+            {field("copies", "Number of copies *", "number")}
+            <div className="space-y-1">
+              <Label className="text-xs">Source</Label>
+              <select className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm" value={form["source"]} onChange={(e) => setForm({ ...form, source: e.target.value })}>
+                <option value="purchased">Purchased</option>
+                <option value="donated">Donated</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setAdding(false)}>Cancel</Button>
+            <Button onClick={() => add.mutate()} disabled={add.isPending}>Save book</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <BookSheet book={selected} onClose={() => setSelected(null)} />
+    </LibrarianShell>
+  );
+}
+
+function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [addN, setAddN] = useState("1");
+  const [confirm, setConfirm] = useState<{ title: string; label: string; run: () => Promise<void> } | null>(null);
+
+  const copies = useQuery({
+    enabled: !!book,
+    queryKey: ["copies", book?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("book_copies").select("*").eq("book_id", book!.id).order("accession");
+      if (error) throw error;
+      return data as Copy[];
+    },
+  });
+
+  const refresh = () => qc.invalidateQueries();
+
+  async function addCopies() {
+    const n = Math.min(Math.max(parseInt(addN) || 0, 1), 500);
+    const existing = copies.data ?? [];
+    const max = existing.reduce((m, c) => Math.max(m, parseInt(c.accession.split("-").pop() ?? "0") || 0), 0);
+    const rows = Array.from({ length: n }, (_, i) => ({ book_id: book!.id, accession: `${book!.barcode}-${String(max + i + 1).padStart(3, "0")}` }));
+    const { error } = await supabase.from("book_copies").insert(rows);
+    if (error) { toast.error(errMsg(error)); return; }
+    toast.success(`${n} copies added`);
+    refresh();
+  }
+
+  async function setStatus(c: Copy, status: "lost" | "damaged" | "withdrawn" | "available") {
+    const { error } = await supabase.from("book_copies").update({ status }).eq("id", c.id);
+    if (error) throw error;
+    toast.success(`${c.accession} marked ${status}`);
+    refresh();
+  }
+
+  return (
+    <Sheet open={!!book} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+        {book && (
+          <>
+            <SheetHeader>
+              <SheetTitle>{book.title}</SheetTitle>
+            </SheetHeader>
+            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 px-4 text-sm">
+              <div className="text-muted-foreground">Barcode</div><div className="kbd-code">{book.barcode}</div>
+              <div className="text-muted-foreground">Author</div><div>{book.author || "—"}</div>
+              <div className="text-muted-foreground">Location</div><div className="kbd-code">{book.location}</div>
+              <div className="text-muted-foreground">Price</div><div>{rupees(Number(book.price))}</div>
+              <div className="text-muted-foreground">Threshold</div><div>{book.threshold} (scarce at or below)</div>
+              <div className="text-muted-foreground">Source</div><div className="capitalize">{book.source}</div>
+            </div>
+            <div className="mt-4 flex items-end gap-2 px-4">
+              <div className="space-y-1">
+                <Label className="text-xs">Add copies</Label>
+                <Input type="number" className="h-8 w-24" value={addN} onChange={(e) => setAddN(e.target.value)} />
+              </div>
+              <Button size="sm" onClick={addCopies}>Add</Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                className="ml-auto"
+                onClick={() =>
+                  setConfirm({
+                    title: `Delete “${book.title}” and all its copies?`,
+                    label: "Delete book",
+                    run: async () => {
+                      const { error } = await supabase.from("books").delete().eq("id", book.id);
+                      if (error) throw new Error("Cannot delete: this book has loan history. Withdraw its copies instead.");
+                      toast.success("Book deleted");
+                      onClose();
+                      refresh();
+                    },
+                  })
+                }
+              >
+                Delete book
+              </Button>
+            </div>
+            <div className="mt-4 px-4 pb-6">
+              <table className="data-table rounded border">
+                <thead><tr><th>Accession</th><th>Status</th><th /></tr></thead>
+                <tbody>
+                  {copies.data?.map((c) => (
+                    <tr key={c.id}>
+                      <td className="kbd-code">{c.accession}</td>
+                      <td className="text-xs uppercase">{c.status.replace("_", " ")}</td>
+                      <td className="text-right">
+                        {c.status === "available" ? (
+                          <select
+                            className="h-7 rounded border bg-background px-1 text-xs"
+                            value=""
+                            onChange={(e) => {
+                              const st = e.target.value as "lost" | "damaged" | "withdrawn";
+                              if (st) setConfirm({ title: `Mark ${c.accession} as ${st}?`, label: `Mark ${st}`, run: () => setStatus(c, st) });
+                            }}
+                          >
+                            <option value="">Mark as…</option>
+                            <option value="damaged">Damaged</option>
+                            <option value="lost">Lost</option>
+                            <option value="withdrawn">Withdrawn</option>
+                          </select>
+                        ) : ["lost", "damaged", "withdrawn"].includes(c.status) ? (
+                          <Button size="sm" variant="ghost" onClick={() => setConfirm({ title: `Restore ${c.accession} to available?`, label: "Restore", run: () => setStatus(c, "available") })}>
+                            Restore
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+        <ConfirmDialog
+          open={!!confirm}
+          onOpenChange={(o) => !o && setConfirm(null)}
+          title={confirm?.title ?? ""}
+          confirmLabel={confirm?.label ?? "Confirm"}
+          onConfirm={() => { confirm?.run().catch((e) => toast.error(errMsg(e))); }}
+        />
+      </SheetContent>
+    </Sheet>
+  );
+}
