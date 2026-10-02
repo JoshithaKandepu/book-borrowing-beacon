@@ -309,6 +309,17 @@ export type Database = {
     }
     Functions: {
       allocate_holds: { Args: { _book: string }; Returns: undefined }
+      book_availability: {
+        Args: never
+        Returns: {
+          active_holds: number
+          available: number
+          book_id: string
+          issued: number
+          on_hold: number
+          total: number
+        }[]
+      }
       cancel_hold: { Args: { _hold: string }; Returns: undefined }
       expire_holds: { Args: never; Returns: undefined }
       has_role: {
