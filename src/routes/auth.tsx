@@ -202,7 +202,7 @@ function AuthPage() {
                 <Label htmlFor="email">{mode === "in" ? idLabel : "Email"}</Label>
                 <Input
                   id="email"
-                  type={mode === "in" ? "text" : "email"}
+                  type={mode === "in" && who !== "librarian" ? "text" : "email"}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={mode === "in" ? idPlaceholder : undefined}
