@@ -143,7 +143,9 @@ function AuthPage() {
                 ? "Who is signing in?"
                 : who === "student"
                   ? "Student sign-in."
-                  : "Staff / teacher sign-in."
+                  : who === "staff"
+                    ? "Staff / teacher sign-in."
+                    : "Librarian sign-in."
               : "New accounts start as student members."}
           </p>
           {sent ? (
