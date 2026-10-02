@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { BookOpen } from "lucide-react";
+import { BookOpen, GraduationCap, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { rollToEmail } from "@/lib/members.functions";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BlockBanner } from "@/components/BlockBanner";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -24,12 +25,14 @@ export const Route = createFileRoute("/auth")({
 });
 
 const schema = z.object({
-  email: z.string().trim().min(1, "Enter your email or roll number").max(255),
+  email: z.string().trim().min(1, "Enter your ID or email").max(255),
   password: z.string().min(8, "At least 8 characters").max(72),
   name: z.string().trim().max(100).optional(),
 });
 
-/** Sign-in accepts an email or a roll number (mapped to a synthetic email). */
+type Who = "student" | "staff";
+
+/** Sign-in accepts an email or a roll/staff number (mapped to a synthetic email). */
 function toLoginEmail(id: string) {
   return id.includes("@") ? id : rollToEmail(id);
 }
@@ -37,12 +40,16 @@ function toLoginEmail(id: string) {
 function AuthPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"in" | "up">("in");
+  const [who, setWho] = useState<Who | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+
+  const idLabel = who === "staff" ? "Staff ID number or email" : "Roll number or email";
+  const idPlaceholder = who === "staff" ? "e.g. STF-014" : "e.g. 21CS001";
 
   async function goHome() {
     const { data: lib } = await supabase.rpc("is_librarian");
@@ -67,14 +74,36 @@ function AuthPage() {
         if (error) throw error;
         setSent(true);
       } else {
+        if (!who) throw new Error("Choose whether you are a student or staff first");
         const { error } = await supabase.auth.signInWithPassword({ email: toLoginEmail(parsed.data.email), password: parsed.data.password });
         if (error) throw error;
+        await checkWho(parsed.data.email);
         await goHome();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed");
-    } finally {
       setBusy(false);
+    }
+  }
+
+  /** Confirm the signed-in account matches the kind chosen on this screen. */
+  async function checkWho(loginId: string) {
+    if (!who) return;
+    // Email-based accounts (staff/librarians who registered by email) are exempt.
+    if (loginId.includes("@")) return;
+    const { data: lib } = await supabase.rpc("is_librarian");
+    if (lib) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { data: prof } = await supabase.from("profiles").select("member_type").eq("id", user.id).single();
+    const actual = prof?.member_type ?? "student";
+    if (actual !== who) {
+      await supabase.auth.signOut();
+      throw new Error(
+        actual === "staff"
+          ? "This ID belongs to a staff account — go back and choose Staff / Teacher."
+          : "This ID belongs to a student account — go back and choose Student."
+      );
     }
   }
 
@@ -83,6 +112,12 @@ function AuthPage() {
     if (r.error) { toast.error("Google sign-in failed"); return; }
     if (r.redirected) return;
     await goHome();
+  }
+
+  function backToWho() {
+    setWho(null);
+    setEmail("");
+    setError(null);
   }
 
   return (
@@ -94,11 +129,43 @@ function AuthPage() {
         <div className="panel p-6">
           <h1 className="text-lg font-semibold">{mode === "in" ? "Sign in" : "Create account"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {mode === "in" ? "Students, staff and librarians." : "New accounts start as student members."}
+            {mode === "in"
+              ? who === null
+                ? "Who is signing in?"
+                : who === "student"
+                  ? "Student sign-in."
+                  : "Staff / teacher sign-in."
+              : "New accounts start as student members."}
           </p>
           {sent ? (
             <div className="mt-5">
               <BlockBanner kind="ok" title="Check your email">Confirm your address, then sign in.</BlockBanner>
+            </div>
+          ) : mode === "in" && who === null ? (
+            <div className="mt-5 grid gap-3">
+              <button
+                type="button"
+                onClick={() => { setWho("student"); setError(null); }}
+                className="flex items-center gap-3 rounded-md border border-border bg-card p-4 text-left transition-colors hover:border-primary/60 hover:bg-accent/50"
+              >
+                <GraduationCap className="size-6 shrink-0 text-primary" />
+                <span>
+                  <span className="block font-medium">Student</span>
+                  <span className="block text-sm text-muted-foreground">Sign in with your roll number</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setWho("staff"); setError(null); }}
+                className="flex items-center gap-3 rounded-md border border-border bg-card p-4 text-left transition-colors hover:border-primary/60 hover:bg-accent/50"
+              >
+                <Users className="size-6 shrink-0 text-primary" />
+                <span>
+                  <span className="block font-medium">Staff / Teacher</span>
+                  <span className="block text-sm text-muted-foreground">Sign in with your staff ID</span>
+                </span>
+              </button>
+              {error && <BlockBanner title={error} />}
             </div>
           ) : (
             <form onSubmit={submit} className="mt-5 space-y-3">
@@ -110,8 +177,15 @@ function AuthPage() {
                 </div>
               )}
               <div className="space-y-1.5">
-                <Label htmlFor="email">{mode === "in" ? "Email or roll number" : "Email"}</Label>
-                <Input id="email" type={mode === "in" ? "text" : "email"} value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Label htmlFor="email">{mode === "in" ? idLabel : "Email"}</Label>
+                <Input
+                  id="email"
+                  type={mode === "in" ? "text" : "email"}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={mode === "in" ? idPlaceholder : undefined}
+                  className={cn(mode === "in" && who === "staff" && "uppercase")}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="password">Password</Label>
@@ -120,14 +194,20 @@ function AuthPage() {
               <Button type="submit" className="w-full" disabled={busy}>
                 {busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}
               </Button>
-              <Button type="button" variant="outline" className="w-full" onClick={google}>
-                Continue with Google
-              </Button>
+              {mode === "in" ? (
+                <Button type="button" variant="outline" className="w-full" onClick={backToWho} disabled={busy}>
+                  Not you? Back
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" className="w-full" onClick={google}>
+                  Continue with Google
+                </Button>
+              )}
             </form>
           )}
           <button
             className="mt-4 text-sm text-primary hover:underline"
-            onClick={() => { setMode(mode === "in" ? "up" : "in"); setError(null); setSent(false); }}
+            onClick={() => { setMode(mode === "in" ? "up" : "in"); setWho(null); setError(null); setSent(false); }}
           >
             {mode === "in" ? "No account? Create one" : "Have an account? Sign in"}
           </button>
