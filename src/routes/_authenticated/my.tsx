@@ -113,7 +113,11 @@ function MyBooks() {
           )}
           {owed > 0 && <BlockBanner kind="warn" title={`Fines due: ${rupees(owed)}`}>Pay at the library desk.</BlockBanner>}
           {active.length === 0 && activeHolds.length === 0 && (
-            <p className="text-sm text-muted-foreground">No books issued. Search below and place a hold, or ask the librarian.</p>
+            <p className="text-sm text-muted-foreground">
+              {profile?.member_type === "staff"
+                ? "No books issued. Search below and place a hold, or ask the librarian."
+                : "No books issued. Ask the librarian to issue one."}
+            </p>
           )}
           {active.map((l) => {
             const d = daysUntil(l.due_at);
