@@ -13,5 +13,6 @@
 - Circulation rules (issue, return, holds, limits, fines) live in SECURITY DEFINER Postgres functions called via `supabase.rpc`; UI pre-checks are cosmetic. Why: rules must hold even if the client is bypassed.
 - Errors raised by issue_book prefixed `OVERRIDE:` are soft blocks the librarian may override via a confirm dialog; all others are hard blocks shown as red banners. Why: single source of truth for block reasons.
 - Hold expiry is lazy (`expire_holds()` runs at the start of RPCs and page loads), no cron. Why: avoids recurring backend cost.
+- `place_hold` rejects students (member_type = 'student'); holds are staff-only. Why: school policy — students borrow at the desk.
 - Librarian role is in `user_roles`; first signup becomes librarian. Why: bootstrap without manual DB edits.
 - Signed-in pages live under `src/routes/_authenticated/`; librarian pages wrap in `LibrarianShell`, members in `MemberShell`.
