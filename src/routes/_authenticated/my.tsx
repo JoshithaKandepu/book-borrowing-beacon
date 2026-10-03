@@ -158,6 +158,7 @@ function MyBooks() {
           holdPercent={s?.hold_percent ?? 30}
           initialLimit={8}
           action={(b) => {
+            if (profile?.member_type !== "staff") return null;
             const full = b.avail.active_holds >= holdCap(b.avail.total, s?.hold_percent ?? 30);
             const mine = activeHolds.some((h) => h.book_id === b.id) || active.some((l) => l.book_id === b.id);
             return (
@@ -168,7 +169,9 @@ function MyBooks() {
           }}
         />
         <p className="mt-2 text-xs text-muted-foreground">
-          Holds are first come, first served. Up to {s?.hold_percent ?? 30}% of a title's copies can be held. Collect within {s?.hold_pickup_days ?? 3} days once ready.
+          {profile?.member_type === "staff"
+            ? `Holds are first come, first served. Up to ${s?.hold_percent ?? 30}% of a title's copies can be held. Collect within ${s?.hold_pickup_days ?? 3} days once ready.`
+            : "To borrow a book, ask at the library desk."}
         </p>
       </section>
 
