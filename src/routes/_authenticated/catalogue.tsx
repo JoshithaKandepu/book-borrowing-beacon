@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LibrarianShell } from "@/components/AppShell";
 import { BookSearch, type BookRow } from "@/components/BookSearch";
@@ -76,7 +76,15 @@ function Catalogue() {
   );
 
   return (
-    <LibrarianShell title="Catalogue" actions={<Button size="sm" onClick={() => setAdding(true)}><Plus /> Add book</Button>}>
+    <LibrarianShell
+      title="Catalogue"
+      actions={
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}><Upload /> Upload in bulk</Button>
+          <Button size="sm" onClick={() => setAdding(true)}><Plus /> Add book</Button>
+        </div>
+      }
+    >
       <BookSearch
         dense
         holdPercent={settings.data?.hold_percent ?? 30}
