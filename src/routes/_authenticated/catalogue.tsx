@@ -254,3 +254,104 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
     </Sheet>
   );
 }
+
+const CSV_COLUMNS = ["barcode", "title", "author", "published_year", "subject", "class_level", "category", "price", "location", "threshold", "source", "copies"] as const;
+
+/** Minimal CSV parser: handles quoted fields and commas inside quotes. */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"') inQuotes = true;
+    else if (ch === ",") { row.push(field); field = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.some((c) => c.trim() !== "")) rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  row.push(field);
+  if (row.some((c) => c.trim() !== "")) rows.push(row);
+  return rows;
+}
+
+function BulkUpload({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const qc = useQueryClient();
+  const [file, setFile] = useState<File | null>(null);
+  const [results, setResults] = useState<{ ok: number; errors: string[] } | null>(null);
+
+  const upload = useMutation({
+    mutationFn: async () => {
+      if (!file) throw new Error("Choose a CSV file first");
+      const rows = parseCsv(await file.text());
+      if (rows.length === 0) throw new Error("The file is empty");
+      const header = rows[0].map((h) => h.trim().toLowerCase());
+      const dataRows = header.includes("barcode") && header.includes("title") ? rows.slice(1) : rows;
+      let ok = 0;
+      const errors: string[] = [];
+      for (let i = 0; i < dataRows.length; i++) {
+        const r = dataRows[i];
+        const rec: Record<string, string> = {};
+        CSV_COLUMNS.forEach((col, j) => { rec[col] = (r[j] ?? "").trim(); });
+        const p = bookSchema.safeParse({ ...rec, published_year: rec["published_year"] || null, threshold: rec["threshold"] || "2", source: rec["source"] || "purchased", copies: rec["copies"] || "1" });
+        if (!p.success) { errors.push(`Row ${i + 1}: ${p.error.issues[0]?.message}`); continue; }
+        const { copies, ...book } = p.data;
+        const { data, error } = await supabase.from("books").insert(book).select().single();
+        if (error) { errors.push(`Row ${i + 1} (${rec["barcode"]}): ${errMsg(error)}`); continue; }
+        const copyRows = Array.from({ length: copies }, (_, k) => ({ book_id: data.id, accession: `${data.barcode}-${String(k + 1).padStart(3, "0")}` }));
+        const { error: e2 } = await supabase.from("book_copies").insert(copyRows);
+        if (e2) { errors.push(`Row ${i + 1} (${rec["barcode"]}): copies failed — ${errMsg(e2)}`); continue; }
+        ok++;
+      }
+      return { ok, errors };
+    },
+    onSuccess: (res) => {
+      setResults(res);
+      if (res.ok > 0) { toast.success(`${res.ok} book${okPlural(res.ok)} uploaded`); qc.invalidateQueries({ queryKey: ["books"] }); }
+      if (res.errors.length > 0) toast.error(`${res.errors.length} row${okPlural(res.errors.length)} failed`);
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+
+  const okPlural = (n: number) => (n === 1 ? "" : "s");
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setFile(null); setResults(null); } }}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader><DialogTitle>Upload books in bulk (CSV)</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          One book per row, columns in this order (a header row is optional):
+        </p>
+        <p className="kbd-code rounded border bg-muted/50 p-2 text-xs">barcode, title, author, published_year, subject, class_level, category, price, location, threshold, source, copies</p>
+        <p className="text-xs text-muted-foreground">
+          Required: barcode, title, price, location. Defaults: threshold 2, source purchased, copies 1. Source must be “purchased” or “donated”.
+        </p>
+        <Input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResults(null); }} />
+        {results && (
+          <div className="space-y-2">
+            <BlockBanner kind={results.errors.length === 0 ? "ok" : "warn"} title={`${results.ok} uploaded, ${results.errors.length} failed`} />
+            {results.errors.length > 0 && (
+              <div className="max-h-40 overflow-y-auto rounded border p-2 text-xs text-destructive">
+                {results.errors.map((e, i) => <div key={i}>{e}</div>)}
+              </div>
+            )}
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+          <Button onClick={() => upload.mutate()} disabled={!file || upload.isPending}>
+            {upload.isPending ? "Uploading…" : "Upload"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
