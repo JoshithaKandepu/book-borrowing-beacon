@@ -293,12 +293,12 @@ function BulkUpload({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
       if (!file) throw new Error("Choose a CSV file first");
       const rows = parseCsv(await file.text());
       if (rows.length === 0) throw new Error("The file is empty");
-      const header = rows[0].map((h) => h.trim().toLowerCase());
+      const header = rows[0]!.map((h) => h.trim().toLowerCase());
       const dataRows = header.includes("barcode") && header.includes("title") ? rows.slice(1) : rows;
       let ok = 0;
       const errors: string[] = [];
       for (let i = 0; i < dataRows.length; i++) {
-        const r = dataRows[i];
+        const r = dataRows[i]!;
         const rec: Record<string, string> = {};
         CSV_COLUMNS.forEach((col, j) => { rec[col] = (r[j] ?? "").trim(); });
         const p = bookSchema.safeParse({ ...rec, published_year: rec["published_year"] || null, threshold: rec["threshold"] || "2", source: rec["source"] || "purchased", copies: rec["copies"] || "1" });
