@@ -52,6 +52,7 @@ function Catalogue() {
   const [form, setForm] = useState<Record<string, string>>(empty);
   const [err, setErr] = useState<string | null>(null);
   const [selected, setSelected] = useState<BookRow | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const add = useMutation({
     mutationFn: async () => {
@@ -123,6 +124,7 @@ function Catalogue() {
       </Dialog>
 
       <BookSheet book={selected} onClose={() => setSelected(null)} />
+      <BulkUpload open={bulkOpen} onOpenChange={setBulkOpen} />
     </LibrarianShell>
   );
 }
