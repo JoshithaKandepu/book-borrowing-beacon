@@ -6,7 +6,6 @@ export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Book = Database["public"]["Tables"]["books"]["Row"];
 export type Copy = Database["public"]["Tables"]["book_copies"]["Row"];
 export type Loan = Database["public"]["Tables"]["loans"]["Row"];
-export type Hold = Database["public"]["Tables"]["holds"]["Row"];
 export type Settings = Database["public"]["Tables"]["library_settings"]["Row"];
 
 export function useMe() {
@@ -59,9 +58,4 @@ export function rupees(n: number) {
 export function errMsg(e: unknown) {
   if (e && typeof e === "object" && "message" in e) return String((e as { message: string }).message);
   return "Something went wrong";
-}
-
-export function holdCap(totalCopies: number, pct: number) {
-  if (totalCopies <= 0) return 0;
-  return Math.max(Math.floor((totalCopies * pct) / 100), 1);
 }

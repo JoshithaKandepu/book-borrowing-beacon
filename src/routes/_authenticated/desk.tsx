@@ -16,16 +16,16 @@ export const Route = createFileRoute("/_authenticated/desk")({
   head: () => ({
     meta: [
       { title: "Circulation Desk — Shelfmark" },
-      { name: "description", content: "Issue and return books, see overdue items and holds." },
+      { name: "description", content: "Issue and return books, and see overdue items." },
       { property: "og:title", content: "Circulation Desk — Shelfmark" },
-      { property: "og:description", content: "Issue and return books, see overdue items and holds." },
+      { property: "og:description", content: "Issue and return books, and see overdue items." },
     ],
   }),
   component: Desk,
 });
 
 type IssueResult = { title: string; accession: string; member: string; due_at: string; scarce: boolean; days: number };
-type ReturnResult = { title: string; accession: string; location: string; late_days: number; fine: number; held_for: string | null };
+type ReturnResult = { title: string; accession: string; location: string; late_days: number; fine: number };
 
 function useMemberLookup(code: string) {
   return useQuery({
@@ -34,11 +34,12 @@ function useMemberLookup(code: string) {
     queryFn: async () => {
       const { data: p } = await supabase.from("profiles").select("*").ilike("member_code", code.trim()).maybeSingle();
       if (!p) return null;
-      const [loans, holds] = await Promise.all([
-        supabase.from("loans").select("*, books(title)").eq("member_id", p.id).or("returned_at.is.null,fine_status.eq.unpaid"),
-        supabase.from("holds").select("*, books(title)").eq("member_id", p.id).in("status", ["waiting", "ready"]),
-      ]);
-      return { profile: p as Profile, loans: loans.data ?? [], holds: holds.data ?? [] };
+      const loans = await supabase
+        .from("loans")
+        .select("*, books(title)")
+        .eq("member_id", p.id)
+        .or("returned_at.is.null,fine_status.eq.unpaid");
+      return { profile: p as Profile, loans: loans.data ?? [] };
     },
   });
 }
@@ -64,20 +65,17 @@ function Desk() {
   const m = member.data;
   const activeLoans = m?.loans.filter((l) => !l.returned_at) ?? [];
   const limit = m?.profile.member_type === "staff" ? s?.staff_limit ?? 5 : s?.student_limit ?? 2;
-  const used = activeLoans.length + (m?.holds.length ?? 0);
-  const hasHolds = (m?.holds.length ?? 0) > 0;
-  const atLimit = !!m && used >= limit && !hasHolds; // with holds, collecting a held book is still allowed
+  const used = activeLoans.length;
+  const atLimit = !!m && used >= limit;
 
   const dash = useQuery({
     queryKey: ["desk"],
     queryFn: async () => {
-      await supabase.rpc("expire_holds");
-      const [open, ready, recent] = await Promise.all([
+      const [open, recent] = await Promise.all([
         supabase.from("loans").select("*, books(title), book_copies(accession), profiles(full_name, member_code, member_type)").is("returned_at", null).order("due_at"),
-        supabase.from("holds").select("*, books(title, location), profiles(full_name, member_code), book_copies(accession)").eq("status", "ready").order("expires_at"),
         supabase.from("loans").select("*, books(title), profiles(full_name, member_code)").order("issued_at", { ascending: false }).limit(8),
       ]);
-      return { open: open.data ?? [], ready: ready.data ?? [], recent: recent.data ?? [] };
+      return { open: open.data ?? [], recent: recent.data ?? [] };
     },
   });
 
@@ -129,12 +127,11 @@ function Desk() {
 
   return (
     <LibrarianShell title="Circulation desk">
-      <div className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-3 gap-px overflow-hidden rounded-md border bg-border">
         {[
           { k: "Issued now", v: dash.data?.open.length ?? 0 },
           { k: "Overdue", v: overdue.length, danger: overdue.length > 0 },
           { k: "Due today", v: dueToday.length },
-          { k: "Holds ready", v: dash.data?.ready.length ?? 0 },
         ].map((x) => (
           <div key={x.k} className="bg-card px-4 py-3">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{x.k}</div>
@@ -192,15 +189,8 @@ function Desk() {
                         </tr>
                       );
                     })}
-                    {m.holds.map((h) => (
-                      <tr key={h.id}>
-                        <td>{h.books?.title}</td>
-                        <td className="text-xs uppercase text-muted-foreground">hold · {h.status}</td>
-                        <td className="kbd-code text-right">{h.status === "ready" ? `by ${fmtDate(h.expires_at)}` : ""}</td>
-                      </tr>
-                    ))}
-                    {activeLoans.length + m.holds.length === 0 && (
-                      <tr><td className="text-muted-foreground">No active books or holds.</td></tr>
+                    {activeLoans.length === 0 && (
+                      <tr><td className="text-muted-foreground">No active books.</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -208,7 +198,7 @@ function Desk() {
             )}
             {m && !m.profile.active && <BlockBanner title="Cannot issue: member account is inactive" />}
             {atLimit && (
-              <BlockBanner title={`Cannot issue: ${m.profile.member_type} has ${used} active books${used > activeLoans.length ? "/holds" : ""}`}>
+              <BlockBanner title={`Cannot issue: ${m.profile.member_type} has ${used} active books`}>
                 Limit for {m.profile.member_type}s is {limit}. A book must be returned first.
               </BlockBanner>
             )}
@@ -237,7 +227,7 @@ function Desk() {
             {retErr && <BlockBanner title={retErr} />}
             {returned && (
               <>
-                <BlockBanner kind={returned.held_for ? "warn" : "ok"} title={returned.held_for ? `Keep at desk — held for ${returned.held_for}` : `Place on shelf ${returned.location}`}>
+                <BlockBanner kind="ok" title={`Place on shelf ${returned.location}`}>
                   “{returned.title}” ({returned.accession}) returned.
                 </BlockBanner>
                 {returned.fine > 0 && (
@@ -252,42 +242,23 @@ function Desk() {
         </section>
       </div>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-2">
-        <section className="panel overflow-x-auto">
-          <div className="panel-title">Overdue ({overdue.length})</div>
-          <table className="data-table">
-            <thead><tr><th>Member</th><th>Book</th><th>Due</th><th className="text-right">Fine</th></tr></thead>
-            <tbody>
-              {overdue.length === 0 && <tr><td colSpan={4} className="text-muted-foreground">Nothing overdue.</td></tr>}
-              {overdue.map((l) => (
-                <tr key={l.id}>
-                  <td>{l.profiles?.full_name} <span className="kbd-code text-muted-foreground">{l.profiles?.member_code}</span></td>
-                  <td>{l.books?.title} <span className="kbd-code text-muted-foreground">{l.book_copies?.accession}</span></td>
-                  <td className="kbd-code text-destructive">{-daysUntil(l.due_at)}d late</td>
-                  <td className="kbd-code text-right">{rupees(loanFine(l, fine))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-        <section className="panel overflow-x-auto">
-          <div className="panel-title">Holds ready for collection ({dash.data?.ready.length ?? 0})</div>
-          <table className="data-table">
-            <thead><tr><th>Member</th><th>Book</th><th>Copy</th><th>Collect by</th></tr></thead>
-            <tbody>
-              {dash.data?.ready.length === 0 && <tr><td colSpan={4} className="text-muted-foreground">No holds waiting at the desk.</td></tr>}
-              {dash.data?.ready.map((h) => (
-                <tr key={h.id}>
-                  <td>{h.profiles?.full_name} <span className="kbd-code text-muted-foreground">{h.profiles?.member_code}</span></td>
-                  <td>{h.books?.title}</td>
-                  <td className="kbd-code">{h.book_copies?.accession}</td>
-                  <td className="kbd-code">{fmtDate(h.expires_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </div>
+      <section className="panel mt-5 overflow-x-auto">
+        <div className="panel-title">Overdue ({overdue.length})</div>
+        <table className="data-table">
+          <thead><tr><th>Member</th><th>Book</th><th>Due</th><th className="text-right">Fine</th></tr></thead>
+          <tbody>
+            {overdue.length === 0 && <tr><td colSpan={4} className="text-muted-foreground">Nothing overdue.</td></tr>}
+            {overdue.map((l) => (
+              <tr key={l.id}>
+                <td>{l.profiles?.full_name} <span className="kbd-code text-muted-foreground">{l.profiles?.member_code}</span></td>
+                <td>{l.books?.title} <span className="kbd-code text-muted-foreground">{l.book_copies?.accession}</span></td>
+                <td className="kbd-code text-destructive">{-daysUntil(l.due_at)}d late</td>
+                <td className="kbd-code text-right">{rupees(loanFine(l, fine))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
 
       <ConfirmDialog
         open={!!override}

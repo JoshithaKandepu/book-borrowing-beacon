@@ -35,7 +35,6 @@ function Reports() {
     { k: "Titles", v: books.data?.length ?? 0 },
     { k: "Issued", v: count((x) => x.status === "issued") },
     { k: "Available", v: count((x) => x.status === "available") },
-    { k: "On hold", v: count((x) => x.status === "on_hold") },
     { k: "Purchased", v: count((x) => x.books?.source === "purchased") },
     { k: "Donated", v: count((x) => x.books?.source === "donated") },
     { k: "Lost / damaged", v: count((x) => x.status === "lost" || x.status === "damaged") },

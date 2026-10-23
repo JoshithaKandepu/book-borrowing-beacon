@@ -14,9 +14,9 @@ export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
       { title: "Borrowing Rules — Shelfmark" },
-      { name: "description", content: "Configure borrowing limits, loan periods, fines and holds." },
+      { name: "description", content: "Configure borrowing limits, loan periods and fines." },
       { property: "og:title", content: "Borrowing Rules — Shelfmark" },
-      { property: "og:description", content: "Configure borrowing limits, loan periods, fines and holds." },
+      { property: "og:description", content: "Configure borrowing limits, loan periods and fines." },
     ],
   }),
   component: SettingsPage,
@@ -29,8 +29,6 @@ const fields: { k: keyof Settings; label: string; unit: string; group: string }[
   { k: "staff_days", label: "Teacher/staff loan period", unit: "days", group: "Teachers & staff" },
   { k: "scarce_days", label: "Scarce book loan period", unit: "days", group: "Books" },
   { k: "fine_per_day", label: "Fine per overdue day", unit: "₹", group: "Books" },
-  { k: "hold_percent", label: "Max copies on hold", unit: "% of copies", group: "Holds" },
-  { k: "hold_pickup_days", label: "Pickup window", unit: "days", group: "Holds" },
 ];
 
 function SettingsPage() {
@@ -48,7 +46,7 @@ function SettingsPage() {
     const patch: Record<string, number> = {};
     for (const f of fields) {
       const n = Number(form[f.k]);
-      if (!Number.isFinite(n) || n < 0 || (f.k === "hold_percent" && n > 100)) { toast.error(`Invalid value for ${f.label}`); return; }
+      if (!Number.isFinite(n) || n < 0) { toast.error(`Invalid value for ${f.label}`); return; }
       patch[f.k] = n;
     }
     const { error } = await supabase.from("library_settings").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", 1);
@@ -79,7 +77,7 @@ function SettingsPage() {
         ))}
       </div>
       <p className="mt-4 max-w-3xl text-xs text-muted-foreground">
-        A book is scarce when its copies are at or below its threshold (set per book in the Catalogue). Holds count toward a member's book limit.
+        A book is scarce when its copies are at or below its threshold (set per book in the Catalogue).
       </p>
       <ConfirmDialog
         open={confirm}
