@@ -320,8 +320,6 @@ export type Database = {
           total: number
         }[]
       }
-      cancel_hold: { Args: { _hold: string }; Returns: undefined }
-      expire_holds: { Args: never; Returns: undefined }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -340,25 +338,6 @@ export type Database = {
         Returns: Json
       }
       member_limit: { Args: { _member: string }; Returns: number }
-      place_hold: {
-        Args: { _book: string; _member?: string }
-        Returns: {
-          book_id: string
-          copy_id: string | null
-          created_at: string
-          expires_at: string | null
-          id: string
-          member_id: string
-          ready_at: string | null
-          status: Database["public"]["Enums"]["hold_status"]
-        }
-        SetofOptions: {
-          from: "*"
-          to: "holds"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
       return_book: { Args: { _copy_code: string }; Returns: Json }
     }
     Enums: {

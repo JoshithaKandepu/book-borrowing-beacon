@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { holdCap, type Book } from "@/lib/library";
+import { type Book } from "@/lib/library";
 import { Input } from "@/components/ui/input";
 
 export type Avail = { book_id: string; total: number; available: number; issued: number; on_hold: number; active_holds: number };
@@ -28,12 +28,10 @@ export function useBooks() {
 }
 
 export function BookSearch({
-  holdPercent,
   dense = false,
   action,
   initialLimit,
 }: {
-  holdPercent: number;
   dense?: boolean;
   action?: (b: BookRow) => ReactNode;
   initialLimit?: number;
@@ -69,7 +67,6 @@ export function BookSearch({
               {dense && <th>Barcode</th>}
               <th>Location</th>
               <th className="text-right">Available</th>
-              <th className="text-right">Hold slots</th>
               {action && <th />}
             </tr>
           </thead>
@@ -81,7 +78,6 @@ export function BookSearch({
               <tr><td colSpan={6} className="text-muted-foreground">No books match “{q}”.</td></tr>
             )}
             {rows.map((b) => {
-              const cap = holdCap(b.avail.total, holdPercent);
               const scarce = b.avail.total <= b.threshold;
               return (
                 <tr key={b.id}>
@@ -99,10 +95,6 @@ export function BookSearch({
                   <td className="text-right kbd-code">
                     <span className={b.avail.available === 0 ? "text-destructive" : "text-success"}>{b.avail.available}</span>
                     <span className="text-muted-foreground"> / {b.avail.total}</span>
-                  </td>
-                  <td className="text-right kbd-code">
-                    <span className={b.avail.active_holds >= cap ? "text-destructive" : ""}>{b.avail.active_holds}</span>
-                    <span className="text-muted-foreground"> / {cap}</span>
                   </td>
                   {action && <td className="text-right">{action(b)}</td>}
                 </tr>

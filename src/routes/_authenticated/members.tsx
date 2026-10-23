@@ -34,14 +34,13 @@ function Members() {
   const data = useQuery({
     queryKey: ["members"],
     queryFn: async () => {
-      const [p, l, h, r] = await Promise.all([
+      const [p, l, r] = await Promise.all([
         supabase.from("profiles").select("*").order("member_code"),
         supabase.from("loans").select("member_id, due_at").is("returned_at", null),
-        supabase.from("holds").select("member_id").in("status", ["waiting", "ready"]),
         supabase.from("user_roles").select("user_id, role"),
       ]);
       if (p.error) throw p.error;
-      return { profiles: p.data, loans: l.data ?? [], holds: h.data ?? [], roles: r.data ?? [] };
+      return { profiles: p.data, loans: l.data ?? [], roles: r.data ?? [] };
     },
   });
   const rows = useMemo(() => {
@@ -64,7 +63,7 @@ function Members() {
       </div>
       <div className="panel overflow-x-auto">
         <table className="data-table">
-          <thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Class</th><th className="text-right">Books</th><th className="text-right">Holds</th><th className="text-right">Overdue</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Class</th><th className="text-right">Books</th><th className="text-right">Overdue</th><th>Status</th><th /></tr></thead>
           <tbody>
             {rows.map((p) => {
               const loans = data.data!.loans.filter((l) => l.member_id === p.id);
@@ -77,7 +76,6 @@ function Members() {
                   <td className="text-xs uppercase">{p.member_type}{lib && <span className="ml-1 rounded bg-accent px-1 text-accent-foreground">librarian</span>}</td>
                   <td>{p.class_name ?? "—"}</td>
                   <td className="kbd-code text-right">{loans.length}</td>
-                  <td className="kbd-code text-right">{data.data!.holds.filter((h) => h.member_id === p.id).length}</td>
                   <td className={`kbd-code text-right ${od ? "text-destructive" : ""}`}>{od}</td>
                   <td className="text-xs">{p.active ? "Active" : <span className="text-destructive">Inactive</span>}</td>
                   <td className="text-right"><Button size="sm" variant="ghost" onClick={() => setSel(p)}>Open</Button></td>

@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { BarChart3, BookOpen, BookMarked, IndianRupee, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
+import { BarChart3, BookOpen, IndianRupee, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/library";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,6 @@ const nav = [
   { to: "/desk", label: "Desk", icon: LayoutDashboard },
   { to: "/catalogue", label: "Catalogue", icon: BookOpen },
   { to: "/members", label: "Members", icon: Users },
-  { to: "/holds", label: "Holds", icon: BookMarked },
   { to: "/fines", label: "Fines", icon: IndianRupee },
   { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/settings", label: "Rules", icon: Settings },

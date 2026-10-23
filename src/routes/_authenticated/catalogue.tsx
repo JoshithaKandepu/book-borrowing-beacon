@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { errMsg, rupees, useSettings, type Copy } from "@/lib/library";
+import { errMsg, rupees, type Copy } from "@/lib/library";
 
 export const Route = createFileRoute("/_authenticated/catalogue")({
   head: () => ({
@@ -46,7 +46,6 @@ const bookSchema = z.object({
 const empty = { barcode: "", title: "", author: "", published_year: "", subject: "", class_level: "", category: "", price: "", location: "", threshold: "2", source: "purchased", copies: "1" };
 
 function Catalogue() {
-  const settings = useSettings();
   const qc = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState<Record<string, string>>(empty);
@@ -88,7 +87,6 @@ function Catalogue() {
     >
       <BookSearch
         dense
-        holdPercent={settings.data?.hold_percent ?? 30}
         action={(b) => <Button size="sm" variant="ghost" onClick={() => setSelected(b)}>Manage</Button>}
       />
 
