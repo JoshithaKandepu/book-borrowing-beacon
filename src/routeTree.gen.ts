@@ -15,7 +15,6 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedCatalogueRouteImport } from './routes/_authenticated/catalogue'
 import { Route as AuthenticatedDeskRouteImport } from './routes/_authenticated/desk'
 import { Route as AuthenticatedFinesRouteImport } from './routes/_authenticated/fines'
-import { Route as AuthenticatedHoldsRouteImport } from './routes/_authenticated/holds'
 import { Route as AuthenticatedMembersRouteImport } from './routes/_authenticated/members'
 import { Route as AuthenticatedMyRouteImport } from './routes/_authenticated/my'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
@@ -50,11 +49,6 @@ const AuthenticatedFinesRoute = AuthenticatedFinesRouteImport.update({
   path: '/fines',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedHoldsRoute = AuthenticatedHoldsRouteImport.update({
-  id: '/holds',
-  path: '/holds',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedMembersRoute = AuthenticatedMembersRouteImport.update({
   id: '/members',
   path: '/members',
@@ -82,7 +76,6 @@ export interface FileRoutesByFullPath {
   '/catalogue': typeof AuthenticatedCatalogueRoute
   '/desk': typeof AuthenticatedDeskRoute
   '/fines': typeof AuthenticatedFinesRoute
-  '/holds': typeof AuthenticatedHoldsRoute
   '/members': typeof AuthenticatedMembersRoute
   '/my': typeof AuthenticatedMyRoute
   '/reports': typeof AuthenticatedReportsRoute
@@ -94,7 +87,6 @@ export interface FileRoutesByTo {
   '/catalogue': typeof AuthenticatedCatalogueRoute
   '/desk': typeof AuthenticatedDeskRoute
   '/fines': typeof AuthenticatedFinesRoute
-  '/holds': typeof AuthenticatedHoldsRoute
   '/members': typeof AuthenticatedMembersRoute
   '/my': typeof AuthenticatedMyRoute
   '/reports': typeof AuthenticatedReportsRoute
@@ -108,7 +100,6 @@ export interface FileRoutesById {
   '/_authenticated/catalogue': typeof AuthenticatedCatalogueRoute
   '/_authenticated/desk': typeof AuthenticatedDeskRoute
   '/_authenticated/fines': typeof AuthenticatedFinesRoute
-  '/_authenticated/holds': typeof AuthenticatedHoldsRoute
   '/_authenticated/members': typeof AuthenticatedMembersRoute
   '/_authenticated/my': typeof AuthenticatedMyRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
@@ -122,7 +113,6 @@ export interface FileRouteTypes {
     | '/catalogue'
     | '/desk'
     | '/fines'
-    | '/holds'
     | '/members'
     | '/my'
     | '/reports'
@@ -134,7 +124,6 @@ export interface FileRouteTypes {
     | '/catalogue'
     | '/desk'
     | '/fines'
-    | '/holds'
     | '/members'
     | '/my'
     | '/reports'
@@ -147,7 +136,6 @@ export interface FileRouteTypes {
     | '/_authenticated/catalogue'
     | '/_authenticated/desk'
     | '/_authenticated/fines'
-    | '/_authenticated/holds'
     | '/_authenticated/members'
     | '/_authenticated/my'
     | '/_authenticated/reports'
@@ -204,13 +192,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFinesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/holds': {
-      id: '/_authenticated/holds'
-      path: '/holds'
-      fullPath: '/holds'
-      preLoaderRoute: typeof AuthenticatedHoldsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/members': {
       id: '/_authenticated/members'
       path: '/members'
@@ -246,7 +227,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCatalogueRoute: typeof AuthenticatedCatalogueRoute
   AuthenticatedDeskRoute: typeof AuthenticatedDeskRoute
   AuthenticatedFinesRoute: typeof AuthenticatedFinesRoute
-  AuthenticatedHoldsRoute: typeof AuthenticatedHoldsRoute
   AuthenticatedMembersRoute: typeof AuthenticatedMembersRoute
   AuthenticatedMyRoute: typeof AuthenticatedMyRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
@@ -257,7 +237,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCatalogueRoute: AuthenticatedCatalogueRoute,
   AuthenticatedDeskRoute: AuthenticatedDeskRoute,
   AuthenticatedFinesRoute: AuthenticatedFinesRoute,
-  AuthenticatedHoldsRoute: AuthenticatedHoldsRoute,
   AuthenticatedMembersRoute: AuthenticatedMembersRoute,
   AuthenticatedMyRoute: AuthenticatedMyRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
