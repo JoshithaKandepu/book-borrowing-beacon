@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { MemberShell } from "@/components/AppShell";
 import { BookSearch } from "@/components/BookSearch";
+import { ReadingRecommendations } from "@/components/ReadingRecommendations";
+import { canRequestRecommendations } from "@/lib/recommendations";
 import { BlockBanner } from "@/components/BlockBanner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { daysUntil, fmtDate, loanFine, rupees, useMe, useSettings } from "@/lib/library";
@@ -11,9 +13,11 @@ export const Route = createFileRoute("/_authenticated/my")({
   head: () => ({
     meta: [
       { title: "My Books — Shelfmark Library" },
-      { name: "description", content: "Your issued books, due dates and fines." },
+      { name: "description", content: "Your issued books, due dates, fines and personalised catalogue reading recommendations." },
       { property: "og:title", content: "My Books — Shelfmark Library" },
-      { property: "og:description", content: "Your issued books, due dates and fines." },
+      { property: "og:description", content: "Your issued books, due dates, fines and personalised catalogue reading recommendations." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: MyBooks,
@@ -28,10 +32,11 @@ function MyBooks() {
     enabled: !!uid,
     queryKey: ["my", uid],
     queryFn: async () => {
+      if (!uid) return [];
       const { data: loans, error } = await supabase
         .from("loans")
         .select("*, books(title, author, location), book_copies(accession)")
-        .eq("member_id", uid!)
+        .eq("member_id", uid)
         .order("issued_at", { ascending: false });
       if (error) throw error;
       return loans;
@@ -102,6 +107,8 @@ function MyBooks() {
           })}
         </div>
       </section>
+
+      {canRequestRecommendations(profile ?? null, !!me.data?.isLibrarian) && <ReadingRecommendations />}
 
       <section className="mt-6">
         <h2 className="mb-2 font-semibold">Search the library</h2>
