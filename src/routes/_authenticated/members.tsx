@@ -22,6 +22,8 @@ export const Route = createFileRoute("/_authenticated/members")({
       { name: "description", content: "Students and staff, borrowing status and history." },
       { property: "og:title", content: "Members — Shelfmark" },
       { property: "og:description", content: "Students and staff, borrowing status and history." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Members,

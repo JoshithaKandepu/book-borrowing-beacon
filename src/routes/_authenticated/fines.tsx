@@ -15,6 +15,8 @@ export const Route = createFileRoute("/_authenticated/fines")({
       { name: "description", content: "Collect, waive and track overdue fines." },
       { property: "og:title", content: "Fines — Shelfmark" },
       { property: "og:description", content: "Collect, waive and track overdue fines." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Fines,

@@ -11,6 +11,8 @@ export const Route = createFileRoute("/_authenticated/reports")({
       { name: "description", content: "Library counts, popular titles and scarce stock." },
       { property: "og:title", content: "Reports — Shelfmark" },
       { property: "og:description", content: "Library counts, popular titles and scarce stock." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Reports,

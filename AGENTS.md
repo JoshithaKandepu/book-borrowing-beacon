@@ -16,3 +16,4 @@
 - `place_hold` rejects students (member_type = 'student'); holds are staff-only. Why: school policy — students borrow at the desk.
 - Librarian role is in `user_roles`; first signup becomes librarian. Why: bootstrap without manual DB edits.
 - Signed-in pages live under `src/routes/_authenticated/`; librarian pages wrap in `LibrarianShell`, members in `MemberShell`.
+- Reading recommendations use an authenticated server function with AI Gateway; eligibility and catalogue membership are validated server-side, and book details always come from catalogue rows. Why: prevents bypassed access checks and invented book results.

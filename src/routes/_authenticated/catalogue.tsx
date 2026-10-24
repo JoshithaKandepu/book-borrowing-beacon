@@ -23,6 +23,8 @@ export const Route = createFileRoute("/_authenticated/catalogue")({
       { name: "description", content: "Manage books, copies, locations and thresholds." },
       { property: "og:title", content: "Catalogue — Shelfmark" },
       { property: "og:description", content: "Manage books, copies, locations and thresholds." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Catalogue,

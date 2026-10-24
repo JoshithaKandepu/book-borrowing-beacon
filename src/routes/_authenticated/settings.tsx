@@ -17,6 +17,8 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { name: "description", content: "Configure borrowing limits, loan periods and fines." },
       { property: "og:title", content: "Borrowing Rules — Shelfmark" },
       { property: "og:description", content: "Configure borrowing limits, loan periods and fines." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: SettingsPage,

@@ -11,6 +11,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Issue, return, holds and fines with strict borrowing rules for students and staff." },
       { property: "og:title", content: "Shelfmark — School & College Library System" },
       { property: "og:description", content: "Issue, return, holds and fines with strict borrowing rules for students and staff." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Index,
