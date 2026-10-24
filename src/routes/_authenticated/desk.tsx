@@ -19,6 +19,8 @@ export const Route = createFileRoute("/_authenticated/desk")({
       { name: "description", content: "Issue and return books, and see overdue items." },
       { property: "og:title", content: "Circulation Desk — Shelfmark" },
       { property: "og:description", content: "Issue and return books, and see overdue items." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Desk,
