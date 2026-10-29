@@ -200,6 +200,7 @@ export type Database = {
           issued_by: string | null
           member_id: string
           override_note: string | null
+          return_condition: string | null
           returned_at: string | null
         }
         Insert: {
@@ -213,6 +214,7 @@ export type Database = {
           issued_by?: string | null
           member_id: string
           override_note?: string | null
+          return_condition?: string | null
           returned_at?: string | null
         }
         Update: {
@@ -226,6 +228,7 @@ export type Database = {
           issued_by?: string | null
           member_id?: string
           override_note?: string | null
+          return_condition?: string | null
           returned_at?: string | null
         }
         Relationships: [
@@ -338,6 +341,10 @@ export type Database = {
         Returns: Json
       }
       member_limit: { Args: { _member: string }; Returns: number }
+      report_copy_condition: {
+        Args: { _condition: string; _copy_code: string }
+        Returns: Json
+      }
       return_book: { Args: { _copy_code: string }; Returns: Json }
     }
     Enums: {

@@ -1,3 +1,7 @@
+# Current tasks
+- [x] Add Lost and Damaged options beside Return book, with confirmation and safe circulation updates.
+- [x] Verify the new options and check preview errors.
+
 # Reading recommendations
 - [x] Add authenticated AI Gateway recommendations grounded in the catalogue.
 - [x] Add the student reading-interest form and results on My Books.
