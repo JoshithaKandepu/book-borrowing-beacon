@@ -1,6 +1,6 @@
 # Current tasks
-- [ ] Add Lost and Damaged options beside Return book, with confirmation and safe circulation updates.
-- [ ] Verify the new options and check preview errors.
+- [x] Add Lost and Damaged options beside Return book, with confirmation and safe circulation updates.
+- [x] Verify the new options and check preview errors.
 
 # Reading recommendations
 - [x] Add authenticated AI Gateway recommendations grounded in the catalogue.
