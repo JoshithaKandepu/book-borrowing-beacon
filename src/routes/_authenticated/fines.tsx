@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CircleCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LibrarianShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -32,7 +33,7 @@ function Fines() {
     queryFn: async () => {
       const sel = "*, books(title), profiles(full_name, member_code)";
       const [unpaid, accruing, settled] = await Promise.all([
-        supabase.from("loans").select(sel).eq("fine_status", "unpaid").order("returned_at", { ascending: false }),
+        supabase.from("loans").select(sel).eq("fine_status", "unpaid").not("returned_at", "is", null).order("returned_at", { ascending: false }),
         supabase.from("loans").select(sel).is("returned_at", null).lt("due_at", new Date().toISOString()).order("due_at"),
         supabase.from("loans").select(sel).in("fine_status", ["paid", "waived"]).order("returned_at", { ascending: false }).limit(30),
       ]);
@@ -62,7 +63,7 @@ function Fines() {
                 <td className="kbd-code">{fmtDate(l.returned_at)}</td>
                 <td className="kbd-code text-right font-semibold">{rupees(Number(l.fine_amount))}</td>
                 <td className="space-x-1 text-right">
-                  <Button size="sm" onClick={() => setAct({ id: l.id, kind: "paid", label: `${rupees(Number(l.fine_amount))} from ${l.profiles?.full_name}` })}>Mark paid</Button>
+                  <Button size="sm" onClick={() => setAct({ id: l.id, kind: "paid", label: `${rupees(Number(l.fine_amount))} from ${l.profiles?.full_name}` })}><CircleCheck /> Late fees paid</Button>
                   <Button size="sm" variant="ghost" onClick={() => setAct({ id: l.id, kind: "waived", label: `${rupees(Number(l.fine_amount))} for ${l.profiles?.full_name}` })}>Waive</Button>
                 </td>
               </tr>
@@ -113,11 +114,13 @@ function Fines() {
         destructive={act?.kind === "waived"}
         title={act?.kind === "paid" ? "Record payment?" : "Waive this fine?"}
         description={act?.label}
-        confirmLabel={act?.kind === "paid" ? "Mark paid" : "Waive fine"}
+        confirmLabel={act?.kind === "paid" ? "Confirm payment" : "Waive fine"}
         onConfirm={async () => {
-          const { error } = await supabase.from("loans").update({ fine_status: act!.kind }).eq("id", act!.id);
+          if (!act) return;
+          const { data: updated, error } = await supabase.from("loans").update({ fine_status: act.kind }).eq("id", act.id).eq("fine_status", "unpaid").not("returned_at", "is", null).select("id").maybeSingle();
           if (error) { toast.error(errMsg(error)); return; }
-          toast.success(act!.kind === "paid" ? "Payment recorded" : "Fine waived");
+          if (!updated) { toast.error("This fine is no longer unpaid or the book has not been returned."); qc.invalidateQueries(); return; }
+          toast.success(act.kind === "paid" ? "Late fees marked paid" : "Fine waived");
           qc.invalidateQueries();
         }}
       />
