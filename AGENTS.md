@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- Lost/damaged reports at the desk use a librarian-only atomic RPC that closes the loan with existing overdue fine logic, records its condition, and makes the copy unavailable; no replacement charge is inferred. Why: loan slots and stock must stay consistent.
 - Circulation rules (issue, return, holds, limits, fines) live in SECURITY DEFINER Postgres functions called via `supabase.rpc`; UI pre-checks are cosmetic. Why: rules must hold even if the client is bypassed.
 - Errors raised by issue_book prefixed `OVERRIDE:` are soft blocks the librarian may override via a confirm dialog; all others are hard blocks shown as red banners. Why: single source of truth for block reasons.
 - Hold expiry is lazy (`expire_holds()` runs at the start of RPCs and page loads), no cron. Why: avoids recurring backend cost.

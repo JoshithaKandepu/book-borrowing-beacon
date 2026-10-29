@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { CircleHelp, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { LibrarianShell } from "@/components/AppShell";
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/desk")({
 });
 
 type IssueResult = { title: string; accession: string; member: string; due_at: string; scarce: boolean; days: number };
-type ReturnResult = { title: string; accession: string; location: string; late_days: number; fine: number };
+type ReturnResult = { title: string; accession: string; location: string; late_days: number; fine: number; condition?: "lost" | "damaged" };
 
 function useMemberLookup(code: string) {
   return useQuery({
@@ -62,6 +63,7 @@ function Desk() {
   const [retCode, setRetCode] = useState("");
   const [retErr, setRetErr] = useState<string | null>(null);
   const [returned, setReturned] = useState<ReturnResult | null>(null);
+  const [conditionConfirm, setConditionConfirm] = useState<{ code: string; condition: "lost" | "damaged" } | null>(null);
 
   const member = useMemberLookup(memberCode);
   const m = member.data;
@@ -110,8 +112,10 @@ function Desk() {
   });
 
   const ret = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await supabase.rpc("return_book", { _copy_code: retCode });
+    mutationFn: async (opts: { code: string; condition?: "lost" | "damaged" }) => {
+      const { data, error } = opts.condition
+        ? await supabase.rpc("report_copy_condition", { _copy_code: opts.code, _condition: opts.condition })
+        : await supabase.rpc("return_book", { _copy_code: opts.code });
       if (error) throw error;
       return data as unknown as ReturnResult;
     },
@@ -221,24 +225,26 @@ function Desk() {
         {/* RETURN */}
         <section className="panel">
           <div className="panel-title">Return book</div>
-          <form className="space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); ret.mutate(); }}>
+          <form className="space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); ret.mutate({ code: retCode.trim() }); }}>
             <div className="space-y-1.5">
-              <Label>Copy accession (scan book)</Label>
-              <Input className="kbd-code" value={retCode} onChange={(e) => { setRetCode(e.target.value); setRetErr(null); }} placeholder="BK0001-001" />
+              <Label htmlFor="return-copy">Copy accession (scan book)</Label>
+              <Input id="return-copy" className="kbd-code" value={retCode} onChange={(e) => { setRetCode(e.target.value); setRetErr(null); setReturned(null); }} placeholder="BK0001-001" />
             </div>
             {retErr && <BlockBanner title={retErr} />}
             {returned && (
               <>
-                <BlockBanner kind="ok" title={`Place on shelf ${returned.location}`}>
-                  “{returned.title}” ({returned.accession}) returned.
+                <BlockBanner kind="ok" title={returned.condition ? `Marked ${returned.condition}` : `Place on shelf ${returned.location}`}>
+                  “{returned.title}” ({returned.accession}) {returned.condition ? `recorded as ${returned.condition}. Loan closed; copy unavailable for borrowing.` : "returned."}
                 </BlockBanner>
                 {returned.fine > 0 && (
                   <BlockBanner title={`Fine due: ${rupees(returned.fine)}`}>{returned.late_days} days late × {rupees(fine)}/day. Collect on the Fines page.</BlockBanner>
                 )}
               </>
             )}
-            <div className="flex justify-end">
-              <Button type="submit" variant="secondary" disabled={!retCode.trim() || ret.isPending}>Return book</Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" disabled={!retCode.trim() || ret.isPending} onClick={() => setConditionConfirm({ code: retCode.trim(), condition: "lost" })}><CircleHelp /> Lost</Button>
+              <Button type="button" variant="outline" disabled={!retCode.trim() || ret.isPending} onClick={() => setConditionConfirm({ code: retCode.trim(), condition: "damaged" })}><TriangleAlert /> Damaged</Button>
+              <Button type="submit" variant="secondary" disabled={!retCode.trim() || ret.isPending}>{ret.isPending ? "Recording…" : "Return book"}</Button>
             </div>
           </form>
         </section>
@@ -261,6 +267,20 @@ function Desk() {
           </tbody>
         </table>
       </section>
+
+      <ConfirmDialog
+        open={!!conditionConfirm}
+        onOpenChange={(o) => !o && setConditionConfirm(null)}
+        title={`Mark ${conditionConfirm?.code ?? "copy"} as ${conditionConfirm?.condition ?? "lost"}?`}
+        description="This closes the current loan and removes the copy from available stock. Any overdue fine is kept; no additional lost or damage charge is added."
+        confirmLabel={`Mark ${conditionConfirm?.condition ?? "lost"}`}
+        onConfirm={() => {
+          if (!conditionConfirm || ret.isPending) return;
+          setRetErr(null);
+          ret.mutate(conditionConfirm);
+          setConditionConfirm(null);
+        }}
+      />
 
       <ConfirmDialog
         open={!!override}
