@@ -1,4 +1,5 @@
 # Current tasks
+- [ ] Label returned-book payment action Late fees paid and verify recording a payment.
 - [x] Add Lost and Damaged options beside Return book, with confirmation and safe circulation updates.
 - [x] Verify the new options and check preview errors.
 
