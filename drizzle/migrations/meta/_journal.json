@@ -15,6 +15,13 @@
       "when": 1792734381831,
       "tag": "0001_retire_holds_feature",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793250387069,
+      "tag": "0002_record_lost_damaged_returns",
+      "breakpoints": true
     }
   ]
 }
