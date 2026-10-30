@@ -8,9 +8,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Shelfmark — School & College Library System" },
-      { name: "description", content: "Issue, return, holds and fines with strict borrowing rules for students and staff." },
+      { name: "description", content: "Issue, return and fines with strict borrowing rules for students and staff." },
       { property: "og:title", content: "Shelfmark — School & College Library System" },
-      { property: "og:description", content: "Issue, return, holds and fines with strict borrowing rules for students and staff." },
+      { property: "og:description", content: "Issue, return and fines with strict borrowing rules for students and staff." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -44,7 +44,7 @@ function Index() {
           The school library, with rules that hold.
         </h1>
         <p className="mt-4 max-w-xl text-muted-foreground">
-          Students borrow up to 2 books, staff up to 5. Place holds in advance, collect within 3 days. Fines are calculated automatically.
+          Students borrow up to 2 books, staff up to 5. Fines are calculated automatically.
         </p>
         <div className="mt-8 flex gap-3">
           <Button asChild><Link to="/auth">Sign in to your library</Link></Button>
@@ -52,7 +52,7 @@ function Index() {
         <div className="mt-16 grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-3">
           {[
             { i: BookOpen, t: "Search & locate", d: "Find any book by title or barcode and see its shelf." },
-            { i: Clock, t: "Holds, first come first serve", d: "Up to 30% of copies can be held for pickup." },
+            { i: Clock, t: "Borrow at the desk", d: "The librarian issues and returns in seconds." },
             { i: ShieldCheck, t: "Strict limits", d: "Hard blocks with clear reasons at the desk." },
           ].map(({ i: I, t, d }) => (
             <div key={t} className="bg-card p-5">
