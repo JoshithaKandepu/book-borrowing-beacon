@@ -115,6 +115,27 @@ function Catalogue() {
         </div>
       }
     >
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(e) => { e.preventDefault(); scanLookup.mutate(scan); }}
+      >
+        <div className="w-full max-w-sm space-y-1">
+          <Label className="text-xs" htmlFor="scan-barcode">Scan barcode</Label>
+          <Input
+            id="scan-barcode"
+            ref={scanRef}
+            value={scan}
+            onChange={(e) => setScan(e.target.value)}
+            placeholder="Scan a book barcode, then Enter"
+            autoComplete="off"
+            className="h-8"
+          />
+        </div>
+        <Button type="button" size="sm" variant="outline" onClick={() => scanLookup.mutate(scan)} disabled={scanLookup.isPending}>
+          <ScanLine /> {scanLookup.isPending ? "Looking up…" : "Find book"}
+        </Button>
+      </form>
+
       <BookSearch
         dense
         action={(b) => <Button size="sm" variant="ghost" onClick={() => setSelected(b)}>Manage</Button>}
