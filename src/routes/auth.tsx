@@ -16,9 +16,9 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Sign in — Shelfmark Library" },
-      { name: "description", content: "Sign in to view your books, holds and fines." },
+      { name: "description", content: "Sign in to view your books and fines." },
       { property: "og:title", content: "Sign in — Shelfmark Library" },
-      { property: "og:description", content: "Sign in to view your books, holds and fines." },
+      { property: "og:description", content: "Sign in to view your books and fines." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
