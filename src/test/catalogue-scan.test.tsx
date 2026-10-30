@@ -18,26 +18,26 @@ const BOOK = {
   created_at: "2026-01-01T00:00:00Z",
 };
 
-const toast = vi.fn();
-
-const from = vi.fn((table: string) => ({
-  select: () => ({
-    eq: (col: string) => ({
-      maybeSingle: async () => {
-        if (table === "books") {
-          if (col === "barcode") return { data: BOOK, error: null };
-          if (col === "id") return { data: BOOK, error: null };
-        }
-        if (table === "book_copies" && col === "accession") return { data: { book_id: "b1" }, error: null };
-        return { data: null, error: null };
-      },
+const toast = vi.hoisted(() => vi.fn());
+const rpc = vi.hoisted(() => vi.fn());
+const from = vi.hoisted(() =>
+  vi.fn((table: string) => ({
+    select: () => ({
+      eq: (col: string) => ({
+        maybeSingle: async () => {
+          if (table === "books") {
+            if (col === "barcode") return { data: BOOK, error: null };
+            if (col === "id") return { data: BOOK, error: null };
+          }
+          if (table === "book_copies" && col === "accession") return { data: { book_id: "b1" }, error: null };
+          return { data: null, error: null };
+        },
+        order: async () => ({ data: [], error: null }),
+      }),
       order: async () => ({ data: [], error: null }),
     }),
-    order: async () => ({ data: [], error: null }),
-  }),
-}));
-
-const rpc = vi.fn();
+  })),
+);
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from, rpc } }));
 vi.mock("@/components/AppShell", () => ({ LibrarianShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
