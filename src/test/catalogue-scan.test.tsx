@@ -71,8 +71,6 @@ describe("Catalogue barcode scanning", () => {
 
   it("finds the book when a copy accession number is scanned", async () => {
     rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
-    const bookByBarcode = from.mock.calls.length;
-    void bookByBarcode;
     renderCatalogue();
     const input = await screen.findByLabelText("Scan barcode");
     fireEvent.change(input, { target: { value: "SCI-001" } });
