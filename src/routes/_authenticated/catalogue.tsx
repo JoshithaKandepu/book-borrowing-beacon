@@ -76,8 +76,8 @@ function Catalogue() {
       if (!target) throw new Error(`No book found for “${code}”`);
       const { data: av, error: e4 } = await supabase.rpc("book_availability");
       if (e4) throw e4;
-      const a = (av as Avail[] | null)?.find((x) => x.book_id === target!.id);
-      return { ...target, avail: a ?? { book_id: target.id, total: 0, available: 0, issued: 0, on_hold: 0, active_holds: 0 } } as unknown as BookRow;
+      const a = (av as Avail[] | null)?.find((x) => x.book_id === target!["id"]);
+      return { ...target, avail: a ?? { book_id: target["id"], total: 0, available: 0, issued: 0, on_hold: 0, active_holds: 0 } } as unknown as BookRow;
     },
     onSuccess: (b) => { setSelected(b); setScan(""); scanRef.current?.focus(); },
     onError: (e) => { toast.error(errMsg(e)); scanRef.current?.focus(); },
