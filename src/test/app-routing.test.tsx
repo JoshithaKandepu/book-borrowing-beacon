@@ -38,13 +38,15 @@ afterEach(async () => {
 // routes are rewritten as the app is built and this must keep passing.
 describe("App routing", () => {
   it("renders the index route", async () => {
-    mountAt("/");
+    const router = mountAt("/");
+    await act(async () => { await router.load(); });
     await waitFor(() => expect(document.body.hasChildNodes()).toBe(true));
   });
 
   it("renders the not-found route", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    mountAt("/this-route-does-not-exist");
+    const router = mountAt("/this-route-does-not-exist");
+    await act(async () => { await router.load(); });
     await waitFor(() => expect(document.body.hasChildNodes()).toBe(true));
   });
 });
