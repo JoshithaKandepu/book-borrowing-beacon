@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Plus, Upload } from "lucide-react";
+import { Plus, ScanLine, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LibrarianShell } from "@/components/AppShell";
-import { BookSearch, type BookRow } from "@/components/BookSearch";
+import { BookSearch, type Avail, type BookRow } from "@/components/BookSearch";
 import { BlockBanner } from "@/components/BlockBanner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
@@ -54,8 +54,36 @@ function Catalogue() {
   const [err, setErr] = useState<string | null>(null);
   const [selected, setSelected] = useState<BookRow | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [scan, setScan] = useState("");
+  const scanRef = useRef<HTMLInputElement>(null);
 
-  const add = useMutation({
+  const scanLookup = useMutation({
+    mutationFn: async (raw: string) => {
+      const code = raw.trim();
+      if (!code) throw new Error("Scan or type a barcode first");
+      const [{ data: book, error: e1 }, { data: copyRow, error: e2 }] = await Promise.all([
+        supabase.from("books").select("*").eq("barcode", code).maybeSingle(),
+        supabase.from("book_copies").select("book_id").eq("accession", code).maybeSingle(),
+      ]);
+      if (e1) throw e1;
+      if (e2) throw e2;
+      let target = book as BookRow["avail"] extends never ? never : Record<string, unknown> | null;
+      if (!target && copyRow) {
+        const { data: byId, error: e3 } = await supabase.from("books").select("*").eq("id", copyRow.book_id).maybeSingle();
+        if (e3) throw e3;
+        target = byId;
+      }
+      if (!target) throw new Error(`No book found for “${code}”`);
+      const { data: av, error: e4 } = await supabase.rpc("book_availability");
+      if (e4) throw e4;
+      const a = (av as Avail[] | null)?.find((x) => x.book_id === target!.id);
+      return { ...target, avail: a ?? { book_id: target.id, total: 0, available: 0, issued: 0, on_hold: 0, active_holds: 0 } } as unknown as BookRow;
+    },
+    onSuccess: (b) => { setSelected(b); setScan(""); scanRef.current?.focus(); },
+    onError: (e) => { toast.error(errMsg(e)); scanRef.current?.focus(); },
+  });
+
+  const field = (k: string, label: string, type = "text") => (
     mutationFn: async () => {
       const p = bookSchema.safeParse({ ...form, published_year: form["published_year"] || null });
       if (!p.success) throw new Error(p.error.issues[0]?.message);
