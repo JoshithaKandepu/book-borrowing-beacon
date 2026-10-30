@@ -6,6 +6,15 @@ import { createRoot, type Root } from "react-dom/client";
 
 import { routeTree } from "@/routeTree.gen";
 
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  auth: {
+    getSession: async () => ({ data: { session: null } }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
+  },
+  from: () => ({ select: () => ({ order: async () => ({ data: [] }) }) }),
+  rpc: async () => ({ data: false }),
+} }));
+
 // The root route renders the full document shell (<html>), so the router must
 // mount at the document root rather than inside a plain <div>.
 let root: Root | null = null;
