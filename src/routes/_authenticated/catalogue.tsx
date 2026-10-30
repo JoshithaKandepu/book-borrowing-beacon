@@ -67,7 +67,7 @@ function Catalogue() {
       ]);
       if (e1) throw e1;
       if (e2) throw e2;
-      let target = book as BookRow["avail"] extends never ? never : Record<string, unknown> | null;
+      let target = book as Record<string, unknown> | null;
       if (!target && copyRow) {
         const { data: byId, error: e3 } = await supabase.from("books").select("*").eq("id", copyRow.book_id).maybeSingle();
         if (e3) throw e3;
@@ -83,7 +83,7 @@ function Catalogue() {
     onError: (e) => { toast.error(errMsg(e)); scanRef.current?.focus(); },
   });
 
-  const field = (k: string, label: string, type = "text") => (
+  const add = useMutation({
     mutationFn: async () => {
       const p = bookSchema.safeParse({ ...form, published_year: form["published_year"] || null });
       if (!p.success) throw new Error(p.error.issues[0]?.message);
