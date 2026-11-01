@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { CircleHelp, TriangleAlert } from "lucide-react";
+import { useRef, useState } from "react";
+import { CircleHelp, ScanLine, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { LibrarianShell } from "@/components/AppShell";
@@ -29,6 +29,7 @@ export const Route = createFileRoute("/_authenticated/desk")({
 
 type IssueResult = { title: string; accession: string; member: string; due_at: string; scarce: boolean; days: number };
 type ReturnResult = { title: string; accession: string; location: string; late_days: number; fine: number; condition?: "lost" | "damaged" };
+type ScanResult = { accession: string; title: string; location: string; member: string; member_code: string; issued_at: string; due_at: string };
 
 function useMemberLookup(code: string) {
   return useQuery({
@@ -63,6 +64,9 @@ function Desk() {
   const [retCode, setRetCode] = useState("");
   const [retErr, setRetErr] = useState<string | null>(null);
   const [returned, setReturned] = useState<ReturnResult | null>(null);
+  const [scanCode, setScanCode] = useState("");
+  const [scanFound, setScanFound] = useState<ScanResult | null>(null);
+  const scanRef = useRef<HTMLInputElement>(null);
   const [conditionConfirm, setConditionConfirm] = useState<{ code: string; condition: "lost" | "damaged" } | null>(null);
 
   const member = useMemberLookup(memberCode);
@@ -126,6 +130,63 @@ function Desk() {
       qc.invalidateQueries();
     },
     onError: (e) => { setReturned(null); setRetErr(errMsg(e)); },
+  });
+
+  const scanLookup = useMutation({
+    mutationFn: async (raw: string): Promise<ScanResult> => {
+      const code = raw.trim();
+      if (!code) throw new Error("Scan or type a barcode first");
+      const loanSelect = "*, book_copies(accession), books(title, location), profiles(full_name, member_code, member_type)";
+      let loanRow: Record<string, unknown> | null = null;
+      const { data: copyRow, error: e1 } = await supabase.from("book_copies").select("id, accession").eq("accession", code).maybeSingle();
+      if (e1) throw e1;
+      if (copyRow) {
+        const { data, error } = await supabase.from("loans").select(loanSelect).eq("copy_id", copyRow.id).is("returned_at", null).maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error(`Copy ${copyRow.accession} is not currently issued`);
+        loanRow = data as Record<string, unknown>;
+      } else {
+        const { data: book, error: e2 } = await supabase.from("books").select("id").eq("barcode", code).maybeSingle();
+        if (e2) throw e2;
+        if (!book) throw new Error(`No book found for “${code}”`);
+        const { data, error } = await supabase.from("loans").select(loanSelect).eq("book_id", book.id).is("returned_at", null).order("issued_at");
+        if (error) throw error;
+        const rows = (data ?? []) as Record<string, unknown>[];
+        if (rows.length === 0) throw new Error("No copy of this book is out on loan — nothing to return");
+        if (rows.length > 1) {
+          const acc = (rows[0]!.book_copies as { accession: string } | null)?.accession ?? "";
+          throw new Error(`${rows.length} copies of this book are out. Scan the copy accession (e.g. ${acc})`);
+        }
+        loanRow = rows[0]!;
+      }
+      const l = loanRow as {
+        book_copies: { accession: string } | null;
+        books: { title: string; location: string } | null;
+        profiles: { full_name: string; member_code: string; member_type: string } | null;
+        issued_at: string; due_at: string;
+      };
+      return {
+        accession: l.book_copies?.accession ?? "",
+        title: l.books?.title ?? "",
+        location: l.books?.location ?? "",
+        member: l.profiles?.full_name ?? "",
+        member_code: l.profiles?.member_code ?? "",
+        issued_at: l.issued_at,
+        due_at: l.due_at,
+      };
+    },
+    onSuccess: (r) => {
+      setScanFound(r);
+      setRetCode(r.accession);
+      setRetErr(null);
+      setReturned(null);
+      setScanCode("");
+      scanRef.current?.focus();
+    },
+    onError: () => {
+      setScanFound(null);
+      scanRef.current?.focus();
+    },
   });
 
   const overdue = dash.data?.open.filter((l) => daysUntil(l.due_at) < 0) ?? [];
@@ -225,10 +286,45 @@ function Desk() {
         {/* RETURN */}
         <section className="panel">
           <div className="panel-title">Return book</div>
+          <form
+            className="flex items-end gap-2 border-b p-4 pb-3"
+            onSubmit={(e) => { e.preventDefault(); scanLookup.mutate(scanCode); }}
+          >
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="return-scan" className="text-xs">Scan barcode</Label>
+              <Input
+                id="return-scan"
+                ref={scanRef}
+                className="kbd-code"
+                value={scanCode}
+                onChange={(e) => setScanCode(e.target.value)}
+                placeholder="Scan a book barcode or copy accession, then Enter"
+                autoComplete="off"
+              />
+            </div>
+            <Button type="button" variant="outline" onClick={() => scanLookup.mutate(scanCode)} disabled={scanLookup.isPending}>
+              <ScanLine /> {scanLookup.isPending ? "Looking up…" : "Find copy"}
+            </Button>
+          </form>
           <form className="space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); ret.mutate({ code: retCode.trim() }); }}>
             <div className="space-y-1.5">
-              <Label htmlFor="return-copy">Copy accession (scan book)</Label>
-              <Input id="return-copy" className="kbd-code" value={retCode} onChange={(e) => { setRetCode(e.target.value); setRetErr(null); setReturned(null); }} placeholder="BK0001-001" />
+              <Label htmlFor="return-copy">Copy accession</Label>
+              <Input id="return-copy" className="kbd-code" value={retCode} onChange={(e) => { setRetCode(e.target.value); setRetErr(null); setReturned(null); setScanFound(null); }} placeholder="BK0001-001" />
+            </div>
+            {scanLookup.isError && <BlockBanner title={errMsg(scanLookup.error)} />}
+            {scanFound && (
+              <div className="rounded border bg-muted/40 p-3 text-sm">
+                <div className="font-semibold">“{scanFound.title}” <span className="kbd-code">{scanFound.accession}</span></div>
+                <div className="mt-0.5 text-muted-foreground">
+                  Issued to {scanFound.member} <span className="kbd-code">{scanFound.member_code}</span> · due {fmtDate(scanFound.due_at)}
+                </div>
+                {daysUntil(scanFound.due_at) < 0 && (
+                  <div className="kbd-code mt-0.5 text-destructive">
+                    {-daysUntil(scanFound.due_at)}d late · fine {rupees(-daysUntil(scanFound.due_at) * fine)}
+                  </div>
+                )}
+              </div>
+            )}
             </div>
             {retErr && <BlockBanner title={retErr} />}
             {returned && (
