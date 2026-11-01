@@ -64,6 +64,9 @@ function Desk() {
   const [retCode, setRetCode] = useState("");
   const [retErr, setRetErr] = useState<string | null>(null);
   const [returned, setReturned] = useState<ReturnResult | null>(null);
+  const [scanCode, setScanCode] = useState("");
+  const [scanFound, setScanFound] = useState<ScanResult | null>(null);
+  const scanRef = useRef<HTMLInputElement>(null);
   const [conditionConfirm, setConditionConfirm] = useState<{ code: string; condition: "lost" | "damaged" } | null>(null);
 
   const member = useMemberLookup(memberCode);
