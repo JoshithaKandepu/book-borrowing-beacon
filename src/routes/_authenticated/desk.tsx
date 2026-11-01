@@ -132,6 +132,63 @@ function Desk() {
     onError: (e) => { setReturned(null); setRetErr(errMsg(e)); },
   });
 
+  const scanLookup = useMutation({
+    mutationFn: async (raw: string): Promise<ScanResult> => {
+      const code = raw.trim();
+      if (!code) throw new Error("Scan or type a barcode first");
+      const loanSelect = "*, book_copies(accession), books(title, location), profiles(full_name, member_code, member_type)";
+      let loanRow: Record<string, unknown> | null = null;
+      const { data: copyRow, error: e1 } = await supabase.from("book_copies").select("id, accession").eq("accession", code).maybeSingle();
+      if (e1) throw e1;
+      if (copyRow) {
+        const { data, error } = await supabase.from("loans").select(loanSelect).eq("copy_id", copyRow.id).is("returned_at", null).maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error(`Copy ${copyRow.accession} is not currently issued`);
+        loanRow = data as Record<string, unknown>;
+      } else {
+        const { data: book, error: e2 } = await supabase.from("books").select("id").eq("barcode", code).maybeSingle();
+        if (e2) throw e2;
+        if (!book) throw new Error(`No book found for “${code}”`);
+        const { data, error } = await supabase.from("loans").select(loanSelect).eq("book_id", book.id).is("returned_at", null).order("issued_at");
+        if (error) throw error;
+        const rows = (data ?? []) as Record<string, unknown>[];
+        if (rows.length === 0) throw new Error("No copy of this book is out on loan — nothing to return");
+        if (rows.length > 1) {
+          const acc = (rows[0]!.book_copies as { accession: string } | null)?.accession ?? "";
+          throw new Error(`${rows.length} copies of this book are out. Scan the copy accession (e.g. ${acc})`);
+        }
+        loanRow = rows[0]!;
+      }
+      const l = loanRow as {
+        book_copies: { accession: string } | null;
+        books: { title: string; location: string } | null;
+        profiles: { full_name: string; member_code: string; member_type: string } | null;
+        issued_at: string; due_at: string;
+      };
+      return {
+        accession: l.book_copies?.accession ?? "",
+        title: l.books?.title ?? "",
+        location: l.books?.location ?? "",
+        member: l.profiles?.full_name ?? "",
+        member_code: l.profiles?.member_code ?? "",
+        issued_at: l.issued_at,
+        due_at: l.due_at,
+      };
+    },
+    onSuccess: (r) => {
+      setScanFound(r);
+      setRetCode(r.accession);
+      setRetErr(null);
+      setReturned(null);
+      setScanCode("");
+      scanRef.current?.focus();
+    },
+    onError: () => {
+      setScanFound(null);
+      scanRef.current?.focus();
+    },
+  });
+
   const overdue = dash.data?.open.filter((l) => daysUntil(l.due_at) < 0) ?? [];
   const dueToday = dash.data?.open.filter((l) => daysUntil(l.due_at) === 0) ?? [];
 
