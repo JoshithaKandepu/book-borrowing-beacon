@@ -286,10 +286,45 @@ function Desk() {
         {/* RETURN */}
         <section className="panel">
           <div className="panel-title">Return book</div>
+          <form
+            className="flex items-end gap-2 border-b p-4 pb-3"
+            onSubmit={(e) => { e.preventDefault(); scanLookup.mutate(scanCode); }}
+          >
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="return-scan" className="text-xs">Scan barcode</Label>
+              <Input
+                id="return-scan"
+                ref={scanRef}
+                className="kbd-code"
+                value={scanCode}
+                onChange={(e) => setScanCode(e.target.value)}
+                placeholder="Scan a book barcode or copy accession, then Enter"
+                autoComplete="off"
+              />
+            </div>
+            <Button type="button" variant="outline" onClick={() => scanLookup.mutate(scanCode)} disabled={scanLookup.isPending}>
+              <ScanLine /> {scanLookup.isPending ? "Looking up…" : "Find copy"}
+            </Button>
+          </form>
           <form className="space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); ret.mutate({ code: retCode.trim() }); }}>
             <div className="space-y-1.5">
-              <Label htmlFor="return-copy">Copy accession (scan book)</Label>
-              <Input id="return-copy" className="kbd-code" value={retCode} onChange={(e) => { setRetCode(e.target.value); setRetErr(null); setReturned(null); }} placeholder="BK0001-001" />
+              <Label htmlFor="return-copy">Copy accession</Label>
+              <Input id="return-copy" className="kbd-code" value={retCode} onChange={(e) => { setRetCode(e.target.value); setRetErr(null); setReturned(null); setScanFound(null); }} placeholder="BK0001-001" />
+            </div>
+            {scanLookup.isError && <BlockBanner title={errMsg(scanLookup.error)} />}
+            {scanFound && (
+              <div className="rounded border bg-muted/40 p-3 text-sm">
+                <div className="font-semibold">“{scanFound.title}” <span className="kbd-code">{scanFound.accession}</span></div>
+                <div className="mt-0.5 text-muted-foreground">
+                  Issued to {scanFound.member} <span className="kbd-code">{scanFound.member_code}</span> · due {fmtDate(scanFound.due_at)}
+                </div>
+                {daysUntil(scanFound.due_at) < 0 && (
+                  <div className="kbd-code mt-0.5 text-destructive">
+                    {-daysUntil(scanFound.due_at)}d late · fine {rupees(-daysUntil(scanFound.due_at) * fine)}
+                  </div>
+                )}
+              </div>
+            )}
             </div>
             {retErr && <BlockBanner title={retErr} />}
             {returned && (
