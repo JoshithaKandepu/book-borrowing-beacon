@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { CircleHelp, TriangleAlert } from "lucide-react";
+import { useRef, useState } from "react";
+import { CircleHelp, ScanLine, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { LibrarianShell } from "@/components/AppShell";
@@ -29,6 +29,7 @@ export const Route = createFileRoute("/_authenticated/desk")({
 
 type IssueResult = { title: string; accession: string; member: string; due_at: string; scarce: boolean; days: number };
 type ReturnResult = { title: string; accession: string; location: string; late_days: number; fine: number; condition?: "lost" | "damaged" };
+type ScanResult = { accession: string; title: string; location: string; member: string; member_code: string; issued_at: string; due_at: string };
 
 function useMemberLookup(code: string) {
   return useQuery({
