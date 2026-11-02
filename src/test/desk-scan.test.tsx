@@ -14,6 +14,22 @@ const LOAN = {
 const from = vi.hoisted(() =>
   vi.fn((table: string) => {
     const filters: { col: string; val: string }[] = [];
+    const resolveSingle = async () => {
+      const f = (c: string) => filters.find((x) => x.col === c)?.val;
+      if (table === "book_copies") {
+        const acc = f("accession");
+        if (acc === "SCI-001") return { data: { id: "c1", accession: acc }, error: null };
+        if (acc === "OLD-001") return { data: { id: "c2", accession: acc }, error: null };
+        return { data: null, error: null };
+      }
+      if (table === "books") return { data: f("barcode") === "SCI" ? { id: "b1" } : null, error: null };
+      if (table === "loans") return { data: f("copy_id") === "c1" ? LOAN : null, error: null };
+      return { data: null, error: null };
+    };
+    const resolveOrder = async () => {
+      if (table === "loans" && filters.some((x) => x.col === "book_id")) return { data: [LOAN], error: null };
+      return { data: [], error: null };
+    };
     const obj: {
       select: () => unknown;
       eq: (col: string, val: string) => unknown;
