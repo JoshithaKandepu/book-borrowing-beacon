@@ -127,6 +127,7 @@ function Desk() {
       setReturned(r);
       setRetErr(null);
       setRetCode("");
+      setScanFound(null);
       qc.invalidateQueries();
     },
     onError: (e) => { setReturned(null); setRetErr(errMsg(e)); },
@@ -154,8 +155,8 @@ function Desk() {
         const rows = (data ?? []) as Record<string, unknown>[];
         if (rows.length === 0) throw new Error("No copy of this book is out on loan — nothing to return");
         if (rows.length > 1) {
-          const acc = (rows[0]!.book_copies as { accession: string } | null)?.accession ?? "";
-          throw new Error(`${rows.length} copies of this book are out. Scan the copy accession (e.g. ${acc})`);
+          const firstCopies = rows[0]!["book_copies"] as { accession: string } | null;
+          throw new Error(`${rows.length} copies of this book are out. Scan the copy accession (e.g. ${firstCopies?.accession ?? ""})`);
         }
         loanRow = rows[0]!;
       }
@@ -325,7 +326,6 @@ function Desk() {
                 )}
               </div>
             )}
-            </div>
             {retErr && <BlockBanner title={retErr} />}
             {returned && (
               <>
