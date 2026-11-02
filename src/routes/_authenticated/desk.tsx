@@ -127,6 +127,7 @@ function Desk() {
       setReturned(r);
       setRetErr(null);
       setRetCode("");
+      setScanFound(null);
       qc.invalidateQueries();
     },
     onError: (e) => { setReturned(null); setRetErr(errMsg(e)); },
@@ -325,7 +326,6 @@ function Desk() {
                 )}
               </div>
             )}
-            </div>
             {retErr && <BlockBanner title={retErr} />}
             {returned && (
               <>
