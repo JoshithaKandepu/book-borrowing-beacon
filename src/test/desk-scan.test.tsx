@@ -1,0 +1,96 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const LOAN = {
+  id: "l1",
+  issued_at: "2026-10-20T00:00:00Z",
+  due_at: "2026-11-19T00:00:00Z",
+  book_copies: { accession: "SCI-001" },
+  books: { title: "Science Today", location: "S04-R02" },
+  profiles: { full_name: "Ridhima", member_code: "M1002", member_type: "student" },
+};
+
+const from = vi.hoisted(() =>
+  vi.fn((table: string) => {
+    const filters: { col: string; val: string }[] = [];
+    const obj: Record<string, unknown> = {};
+    const resolveSingle = async () => {
+      const f = (c: string) => filters.find((x) => x.col === c)?.val;
+      if (table === "book_copies") {
+        const acc = f("accession");
+        if (acc === "SCI-001") return { data: { id: "c1", accession: acc }, error: null };
+        if (acc === "OLD-001") return { data: { id: "c2", accession: acc }, error: null };
+        return { data: null, error: null };
+      }
+      if (table === "books") {
+        return { data: f("barcode") === "SCI" ? { id: "b1" } : null, error: null };
+      }
+      if (table === "loans") {
+        return { data: f("copy_id") === "c1" ? LOAN : null, error: null };
+      }
+      return { data: null, error: null };
+    };
+    const resolveOrder = async () => {
+      if (table === "loans" && filters.some((x) => x.col === "book_id")) return { data: [LOAN], error: null };
+      return { data: [], error: null };
+    };
+    obj.select = () => obj;
+    obj.eq = (col: string, val: string) => { filters.push({ col, val }); return obj; };
+    obj.is = () => obj;
+    obj.ilike = () => obj;
+    obj.order = (_col: string, opts?: unknown) => (opts ? obj : Promise.resolve(resolveOrder()));
+    obj.limit = async () => ({ data: [], error: null });
+    obj.maybeSingle = () => Promise.resolve(resolveSingle());
+    return obj;
+  }),
+);
+
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from, rpc: vi.fn() } }));
+vi.mock("@/components/AppShell", () => ({ LibrarianShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock("@/lib/library", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/library")>(), useSettings: () => ({ data: { fine_per_day: 5 } }) }));
+import { Route } from "@/routes/_authenticated/desk";
+
+afterEach(() => { cleanup(); from.mockClear(); });
+
+function renderDesk() {
+  const Desk = Route.options.component;
+  if (!Desk) throw new Error("Desk component missing");
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Desk /></QueryClientProvider>);
+}
+
+async function scan(code: string) {
+  const input = await screen.findByLabelText("Scan barcode");
+  fireEvent.change(input, { target: { value: code } });
+  fireEvent.submit(input.closest("form")!);
+}
+
+describe("Desk return scanning", () => {
+  it("prefills the return and shows loan details when a copy accession is scanned", async () => {
+    renderDesk();
+    await scan("SCI-001");
+    await waitFor(() => expect(screen.getByText("Science Today")).toBeInTheDocument());
+    expect(screen.getByText(/Issued to Ridhima/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Copy accession")).toHaveValue("SCI-001");
+  });
+
+  it("resolves a book barcode to the single issued copy", async () => {
+    renderDesk();
+    await scan("SCI");
+    await waitFor(() => expect(screen.getByText("Science Today")).toBeInTheDocument());
+    expect(screen.getByLabelText("Copy accession")).toHaveValue("SCI-001");
+  });
+
+  it("shows a banner when nothing matches the scanned code", async () => {
+    renderDesk();
+    await scan("NOPE");
+    await waitFor(() => expect(screen.getByText("No book found for “NOPE”")).toBeInTheDocument());
+    expect(screen.getByLabelText("Copy accession")).toHaveValue("");
+  });
+
+  it("shows a banner when the copy is not currently issued", async () => {
+    renderDesk();
+    await scan("OLD-001");
+    await waitFor(() => expect(screen.getByText("Copy OLD-001 is not currently issued")).toBeInTheDocument());
+  });
+});

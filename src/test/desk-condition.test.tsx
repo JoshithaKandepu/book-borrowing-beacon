@@ -23,17 +23,17 @@ describe("Lost and damaged desk reports", () => {
   it.each(["lost", "damaged"] as const)("records %s only after confirmation, using the entered accession", async (condition) => {
     rpc.mockResolvedValue({ data: { title: "Science", accession: "SCI-001", condition, fine: 0 }, error: null });
     renderDesk();
-    fireEvent.change(screen.getByLabelText("Copy accession (scan book)"), { target: { value: " SCI-001 " } });
+    fireEvent.change(screen.getByLabelText("Copy accession"), { target: { value: " SCI-001 " } });
     fireEvent.click(screen.getByRole("button", { name: condition === "lost" ? "Lost" : "Damaged" }));
     expect(rpc).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: `Mark ${condition}` }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("report_copy_condition", { _copy_code: "SCI-001", _condition: condition }));
-    await waitFor(() => expect(screen.getByLabelText("Copy accession (scan book)")).toHaveValue(""));
+    await waitFor(() => expect(screen.getByLabelText("Copy accession")).toHaveValue(""));
   });
 
   it("does not record a condition when the librarian cancels", () => {
     renderDesk();
-    fireEvent.change(screen.getByLabelText("Copy accession (scan book)"), { target: { value: "SCI-001" } });
+    fireEvent.change(screen.getByLabelText("Copy accession"), { target: { value: "SCI-001" } });
     fireEvent.click(screen.getByRole("button", { name: "Lost" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(rpc).not.toHaveBeenCalled();
