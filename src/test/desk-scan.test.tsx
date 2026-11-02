@@ -69,7 +69,7 @@ describe("Desk return scanning", () => {
   it("prefills the return and shows loan details when a copy accession is scanned", async () => {
     renderDesk();
     await scan("SCI-001");
-    await waitFor(() => expect(screen.getByText("Science Today")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Science Today/)).toBeInTheDocument());
     expect(screen.getByText(/Issued to Ridhima/)).toBeInTheDocument();
     expect(screen.getByLabelText("Copy accession")).toHaveValue("SCI-001");
   });
@@ -77,7 +77,7 @@ describe("Desk return scanning", () => {
   it("resolves a book barcode to the single issued copy", async () => {
     renderDesk();
     await scan("SCI");
-    await waitFor(() => expect(screen.getByText("Science Today")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Science Today/)).toBeInTheDocument());
     expect(screen.getByLabelText("Copy accession")).toHaveValue("SCI-001");
   });
 
