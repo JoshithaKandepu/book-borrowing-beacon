@@ -22,6 +22,13 @@
       "when": 1793250387069,
       "tag": "0002_record_lost_damaged_returns",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793610788442,
+      "tag": "0003_copy_barcodes",
+      "breakpoints": true
     }
   ]
 }

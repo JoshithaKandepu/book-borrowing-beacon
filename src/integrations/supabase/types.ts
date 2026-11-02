@@ -17,6 +17,7 @@ export type Database = {
       book_copies: {
         Row: {
           accession: string
+          barcode: string | null
           book_id: string
           created_at: string
           id: string
@@ -24,6 +25,7 @@ export type Database = {
         }
         Insert: {
           accession: string
+          barcode?: string | null
           book_id: string
           created_at?: string
           id?: string
@@ -31,6 +33,7 @@ export type Database = {
         }
         Update: {
           accession?: string
+          barcode?: string | null
           book_id?: string
           created_at?: string
           id?: string
