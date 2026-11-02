@@ -14,34 +14,23 @@ const LOAN = {
 const from = vi.hoisted(() =>
   vi.fn((table: string) => {
     const filters: { col: string; val: string }[] = [];
-    const obj: Record<string, unknown> = {};
-    const resolveSingle = async () => {
-      const f = (c: string) => filters.find((x) => x.col === c)?.val;
-      if (table === "book_copies") {
-        const acc = f("accession");
-        if (acc === "SCI-001") return { data: { id: "c1", accession: acc }, error: null };
-        if (acc === "OLD-001") return { data: { id: "c2", accession: acc }, error: null };
-        return { data: null, error: null };
-      }
-      if (table === "books") {
-        return { data: f("barcode") === "SCI" ? { id: "b1" } : null, error: null };
-      }
-      if (table === "loans") {
-        return { data: f("copy_id") === "c1" ? LOAN : null, error: null };
-      }
-      return { data: null, error: null };
+    const obj: {
+      select: () => unknown;
+      eq: (col: string, val: string) => unknown;
+      is: () => unknown;
+      ilike: () => unknown;
+      order: (col: string, opts?: unknown) => unknown;
+      limit: () => Promise<{ data: unknown[]; error: null }>;
+      maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
+    } = {
+      select: () => obj,
+      eq: (col, val) => { filters.push({ col, val }); return obj; },
+      is: () => obj,
+      ilike: () => obj,
+      order: (_col: string, opts?: unknown) => (opts ? obj : Promise.resolve(resolveOrder())),
+      limit: async () => ({ data: [], error: null }),
+      maybeSingle: () => Promise.resolve(resolveSingle()),
     };
-    const resolveOrder = async () => {
-      if (table === "loans" && filters.some((x) => x.col === "book_id")) return { data: [LOAN], error: null };
-      return { data: [], error: null };
-    };
-    obj.select = () => obj;
-    obj.eq = (col: string, val: string) => { filters.push({ col, val }); return obj; };
-    obj.is = () => obj;
-    obj.ilike = () => obj;
-    obj.order = (_col: string, opts?: unknown) => (opts ? obj : Promise.resolve(resolveOrder()));
-    obj.limit = async () => ({ data: [], error: null });
-    obj.maybeSingle = () => Promise.resolve(resolveSingle());
     return obj;
   }),
 );
