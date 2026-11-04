@@ -18,34 +18,58 @@ const BOOK = {
   created_at: "2026-01-01T00:00:00Z",
 };
 
-const toast = vi.hoisted(() => vi.fn());
-const rpc = vi.hoisted(() => vi.fn());
+const COPY = { id: "c1", book_id: "b1", accession: "SCI-001", barcode: "SCI-001", status: "available", created_at: "2026-01-01T00:00:00Z" };
+
+const m = vi.hoisted(() => ({ lastUpdate: null as Record<string, unknown> | null, lastEq: null as [string, string] | null }));
+
 const from = vi.hoisted(() =>
-  vi.fn((table: string) => ({
-    select: () => ({
-      eq: (col: string) => ({
-        maybeSingle: async () => {
-          if (table === "books") {
-            if (col === "barcode") return { data: BOOK, error: null };
-            if (col === "id") return { data: BOOK, error: null };
-          }
-          if (table === "book_copies" && col === "accession") return { data: { book_id: "b1" }, error: null };
-          return { data: null, error: null };
-        },
-        order: async () => ({ data: [], error: null }),
-      }),
-      order: async () => ({ data: [], error: null }),
-    }),
-  })),
+  vi.fn((table: string) => {
+    const st: { eq?: string; eqVal?: string; or?: string; update?: unknown } = {};
+    const copiesList = () => ({ data: [COPY], error: null });
+    const resolveSingle = async () => {
+      if (table === "books") {
+        if (st.eq === "barcode") return { data: st.eqVal === "SCI" ? BOOK : null, error: null };
+        if (st.eq === "id") return { data: BOOK, error: null };
+      }
+      if (table === "book_copies") {
+        if (st.or !== undefined) {
+          const match = /barcode\.eq\.([A-Z0-9-]+)/.exec(String(st.or));
+          return { data: match && match[1] === "CP-9" ? { book_id: "b1" } : null, error: null };
+        }
+        if (st.eq === "accession") return { data: { book_id: "b1" }, error: null };
+        if (st.update !== undefined) return { data: null, error: null };
+      }
+      return { data: null, error: null };
+    };
+    const obj: Record<string, unknown> = {
+      select: () => obj,
+      update: (p: unknown) => { st.update = p; m.lastUpdate = p as Record<string, unknown>; return obj; },
+      eq: (col: string, val: string) => { st.eq = col; st.eqVal = val; m.lastEq = [col, val]; return obj; },
+      or: (expr: string) => { st.or = expr; return obj; },
+      order: async () => (table === "book_copies" && st.eq === "book_id" ? copiesList() : { data: [], error: null }),
+      maybeSingle: resolveSingle,
+      then: (res?: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
+        Promise.resolve(
+          table === "book_copies" && st.update !== undefined
+            ? { data: null, error: null }
+            : table === "book_copies" && st.eq === "book_id"
+              ? copiesList()
+              : { data: null, error: null },
+        ).then(res, rej),
+    };
+    return obj;
+  }),
 );
+
+const rpc = vi.hoisted(() => vi.fn());
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from, rpc } }));
 vi.mock("@/components/AppShell", () => ({ LibrarianShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: (...a: unknown[]) => toast(...a) } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { Route } from "@/routes/_authenticated/catalogue";
 
-afterEach(() => { cleanup(); from.mockClear(); rpc.mockClear(); toast.mockReset(); });
+afterEach(() => { cleanup(); from.mockClear(); rpc.mockClear(); m.lastUpdate = null; m.lastEq = null; });
 
 function renderCatalogue() {
   const Catalogue = Route.options.component;
@@ -64,7 +88,7 @@ describe("Catalogue barcode scanning", () => {
     const input = await screen.findByLabelText("Scan barcode");
     fireEvent.change(input, { target: { value: "SCI" } });
     fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(screen.getByText("Science Today")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Science Today/)).toBeInTheDocument());
     expect(screen.getByText("SCI")).toBeInTheDocument();
     expect(screen.getByText("S04-R02")).toBeInTheDocument();
   });
@@ -75,7 +99,16 @@ describe("Catalogue barcode scanning", () => {
     const input = await screen.findByLabelText("Scan barcode");
     fireEvent.change(input, { target: { value: "SCI-001" } });
     fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(screen.getByText("Science Today")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Science Today/)).toBeInTheDocument());
+  });
+
+  it("finds the book when a per-copy barcode is scanned", async () => {
+    rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
+    renderCatalogue();
+    const input = await screen.findByLabelText("Scan barcode");
+    fireEvent.change(input, { target: { value: "CP-9" } });
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(screen.getByText(/Science Today/)).toBeInTheDocument());
   });
 
   it("shows an error when no book matches the scanned code", async () => {
@@ -85,13 +118,32 @@ describe("Catalogue barcode scanning", () => {
           maybeSingle: async () => ({ data: null, error: null }),
           order: async () => ({ data: [], error: null }),
         }),
+        or: () => ({
+          maybeSingle: async () => ({ data: null, error: null }),
+        }),
         order: async () => ({ data: [], error: null }),
       }),
+      order: async () => ({ data: [], error: null }),
     }));
     renderCatalogue();
     const input = await screen.findByLabelText("Scan barcode");
     fireEvent.change(input, { target: { value: "NOPE" } });
     fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('No book found for “NOPE”'));
+    await waitFor(() => expect(screen.getByText("No book found for “NOPE”")).toBeInTheDocument());
+  });
+});
+
+describe("Per-copy barcodes", () => {
+  it("saves an edited copy barcode", async () => {
+    rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
+    renderCatalogue();
+    const input = await screen.findByLabelText("Scan barcode");
+    fireEvent.change(input, { target: { value: "SCI" } });
+    fireEvent.submit(input.closest("form")!);
+    const barcodeField = await screen.findByLabelText("Barcode for SCI-001");
+    fireEvent.change(barcodeField, { target: { value: "CP-7" } });
+    fireEvent.blur(barcodeField);
+    await waitFor(() => expect(m.lastUpdate).toEqual({ barcode: "CP-7" }));
+    expect(m.lastEq).toEqual(["id", "c1"]);
   });
 });
