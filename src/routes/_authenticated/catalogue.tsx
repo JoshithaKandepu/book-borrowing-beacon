@@ -219,6 +219,15 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
     refresh();
   }
 
+  const saveBarcode = useMutation({
+    mutationFn: async (v: { c: Copy; barcode: string }) => {
+      const { error } = await supabase.from("book_copies").update({ barcode: v.barcode }).eq("id", v.c.id);
+      if (error) throw error;
+    },
+    onSuccess: (_d, v) => { toast.success(`Barcode for ${v.c.accession} set to ${v.barcode}`); refresh(); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+
   return (
     <Sheet open={!!book} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
@@ -264,11 +273,22 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
             </div>
             <div className="mt-4 px-4 pb-6">
               <table className="data-table rounded border">
-                <thead><tr><th>Accession</th><th>Status</th><th /></tr></thead>
+                <thead><tr><th>Accession</th><th>Barcode</th><th>Status</th><th /></tr></thead>
                 <tbody>
                   {copies.data?.map((c) => (
-                    <tr key={c.id}>
+                    <tr key={`${c.id}-${c.barcode ?? ""}`}>
                       <td className="kbd-code">{c.accession}</td>
+                      <td>
+                        <Input
+                          aria-label={`Barcode for ${c.accession}`}
+                          className="kbd-code h-7 w-28 px-1 text-xs"
+                          defaultValue={c.barcode ?? c.accession}
+                          onBlur={(e) => {
+                            const v = e.target.value.trim();
+                            if (v && v !== (c.barcode ?? c.accession)) saveBarcode.mutate({ c, barcode: v });
+                          }}
+                        />
+                      </td>
                       <td className="text-xs uppercase">{c.status.replace("_", " ")}</td>
                       <td className="text-right">
                         {c.status === "available" ? (
