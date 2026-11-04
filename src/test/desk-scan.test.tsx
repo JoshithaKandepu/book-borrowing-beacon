@@ -42,6 +42,7 @@ const from = vi.hoisted(() =>
       eq: (col: string, val: string) => unknown;
       is: () => unknown;
       ilike: () => unknown;
+      or: (expr: string) => unknown;
       order: (col: string, opts?: unknown) => unknown;
       limit: () => Promise<{ data: unknown[]; error: null }>;
       maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
@@ -50,6 +51,7 @@ const from = vi.hoisted(() =>
       eq: (col, val) => { filters.push({ col, val }); return obj; },
       is: () => obj,
       ilike: () => obj,
+      or: (expr: string) => { filters.push({ col: "or", val: expr }); return obj; },
       order: (_col: string, opts?: unknown) => (opts ? obj : Promise.resolve(resolveOrder())),
       limit: async () => ({ data: [], error: null }),
       maybeSingle: () => Promise.resolve(resolveSingle()),
@@ -89,6 +91,13 @@ describe("Desk return scanning", () => {
   it("resolves a book barcode to the single issued copy", async () => {
     renderDesk();
     await scan("SCI");
+    await waitFor(() => expect(screen.getByText(/Science Today/)).toBeInTheDocument());
+    expect(screen.getByLabelText("Copy accession")).toHaveValue("SCI-001");
+  });
+
+  it("resolves a per-copy barcode to the issued copy", async () => {
+    renderDesk();
+    await scan("CP-1");
     await waitFor(() => expect(screen.getByText(/Science Today/)).toBeInTheDocument());
     expect(screen.getByLabelText("Copy accession")).toHaveValue("SCI-001");
   });
