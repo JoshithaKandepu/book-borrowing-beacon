@@ -17,6 +17,13 @@ const from = vi.hoisted(() =>
     const resolveSingle = async () => {
       const f = (c: string) => filters.find((x) => x.col === c)?.val;
       if (table === "book_copies") {
+        const orExpr = f("or");
+        if (orExpr !== undefined) {
+          const acc = /accession\.eq\.([A-Z0-9-]+)/.exec(orExpr)?.[1];
+          const bc = /barcode\.eq\.([A-Z0-9-]+)/.exec(orExpr)?.[1];
+          if (acc === "SCI-001" || bc === "CP-1") return { data: { id: "c1", accession: "SCI-001" }, error: null };
+          return { data: null, error: null };
+        }
         const acc = f("accession");
         if (acc === "SCI-001") return { data: { id: "c1", accession: acc }, error: null };
         if (acc === "OLD-001") return { data: { id: "c2", accession: acc }, error: null };

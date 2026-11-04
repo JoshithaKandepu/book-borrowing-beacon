@@ -33,8 +33,9 @@ const from = vi.hoisted(() =>
       }
       if (table === "book_copies") {
         if (st.or !== undefined) {
-          const match = /barcode\.eq\.([A-Z0-9-]+)/.exec(String(st.or));
-          return { data: match && match[1] === "CP-9" ? { book_id: "b1" } : null, error: null };
+          const acc = /accession\.eq\.([A-Z0-9-]+)/.exec(String(st.or))?.[1];
+          const bc = /barcode\.eq\.([A-Z0-9-]+)/.exec(String(st.or))?.[1];
+          return { data: acc === "SCI-001" || bc === "CP-9" ? { book_id: "b1" } : null, error: null };
         }
         if (st.eq === "accession") return { data: { book_id: "b1" }, error: null };
         if (st.update !== undefined) return { data: null, error: null };
