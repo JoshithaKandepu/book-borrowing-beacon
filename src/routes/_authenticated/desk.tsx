@@ -139,7 +139,7 @@ function Desk() {
       if (!code) throw new Error("Scan or type a barcode first");
       const loanSelect = "*, book_copies(accession), books(title, location), profiles(full_name, member_code, member_type)";
       let loanRow: Record<string, unknown> | null = null;
-      const { data: copyRow, error: e1 } = await supabase.from("book_copies").select("id, accession").eq("accession", code).maybeSingle();
+      const { data: copyRow, error: e1 } = await supabase.from("book_copies").select("id, accession").or(`accession.eq.${code},barcode.eq.${code}`).maybeSingle();
       if (e1) throw e1;
       if (copyRow) {
         const { data, error } = await supabase.from("loans").select(loanSelect).eq("copy_id", copyRow.id).is("returned_at", null).maybeSingle();
