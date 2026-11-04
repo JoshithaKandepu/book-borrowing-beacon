@@ -63,7 +63,7 @@ function Catalogue() {
       if (!code) throw new Error("Scan or type a barcode first");
       const [{ data: book, error: e1 }, { data: copyRow, error: e2 }] = await Promise.all([
         supabase.from("books").select("*").eq("barcode", code).maybeSingle(),
-        supabase.from("book_copies").select("book_id").eq("accession", code).maybeSingle(),
+        supabase.from("book_copies").select("book_id").or(`accession.eq.${code},barcode.eq.${code}`).maybeSingle(),
       ]);
       if (e1) throw e1;
       if (e2) throw e2;
@@ -90,7 +90,10 @@ function Catalogue() {
       const { copies, ...book } = p.data;
       const { data, error } = await supabase.from("books").insert(book).select().single();
       if (error) throw error;
-      const rows = Array.from({ length: copies }, (_, i) => ({ book_id: data.id, accession: `${data.barcode}-${String(i + 1).padStart(3, "0")}` }));
+      const rows = Array.from({ length: copies }, (_, i) => {
+        const code = `${data.barcode}-${String(i + 1).padStart(3, "0")}`;
+        return { book_id: data.id, accession: code, barcode: code };
+      });
       const { error: e2 } = await supabase.from("book_copies").insert(rows);
       if (e2) throw e2;
     },
@@ -199,7 +202,10 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
     const n = Math.min(Math.max(parseInt(addN) || 0, 1), 500);
     const existing = copies.data ?? [];
     const max = existing.reduce((m, c) => Math.max(m, parseInt(c.accession.split("-").pop() ?? "0") || 0), 0);
-    const rows = Array.from({ length: n }, (_, i) => ({ book_id: book!.id, accession: `${book!.barcode}-${String(max + i + 1).padStart(3, "0")}` }));
+    const rows = Array.from({ length: n }, (_, i) => {
+      const code = `${book!.barcode}-${String(max + i + 1).padStart(3, "0")}`;
+      return { book_id: book!.id, accession: code, barcode: code };
+    });
     const { error } = await supabase.from("book_copies").insert(rows);
     if (error) { toast.error(errMsg(error)); return; }
     toast.success(`${n} copies added`);
@@ -212,6 +218,15 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
     toast.success(`${c.accession} marked ${status}`);
     refresh();
   }
+
+  const saveBarcode = useMutation({
+    mutationFn: async (v: { c: Copy; barcode: string }) => {
+      const { error } = await supabase.from("book_copies").update({ barcode: v.barcode }).eq("id", v.c.id);
+      if (error) throw error;
+    },
+    onSuccess: (_d, v) => { toast.success(`Barcode for ${v.c.accession} set to ${v.barcode}`); refresh(); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
 
   return (
     <Sheet open={!!book} onOpenChange={(o) => !o && onClose()}>
@@ -258,11 +273,22 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
             </div>
             <div className="mt-4 px-4 pb-6">
               <table className="data-table rounded border">
-                <thead><tr><th>Accession</th><th>Status</th><th /></tr></thead>
+                <thead><tr><th>Accession</th><th>Barcode</th><th>Status</th><th /></tr></thead>
                 <tbody>
                   {copies.data?.map((c) => (
-                    <tr key={c.id}>
+                    <tr key={`${c.id}-${c.barcode ?? ""}`}>
                       <td className="kbd-code">{c.accession}</td>
+                      <td>
+                        <Input
+                          aria-label={`Barcode for ${c.accession}`}
+                          className="kbd-code h-7 w-28 px-1 text-xs"
+                          defaultValue={c.barcode ?? c.accession}
+                          onBlur={(e) => {
+                            const v = e.target.value.trim();
+                            if (v && v !== (c.barcode ?? c.accession)) saveBarcode.mutate({ c, barcode: v });
+                          }}
+                        />
+                      </td>
                       <td className="text-xs uppercase">{c.status.replace("_", " ")}</td>
                       <td className="text-right">
                         {c.status === "available" ? (
@@ -355,7 +381,10 @@ function BulkUpload({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
         const { copies, ...book } = p.data;
         const { data, error } = await supabase.from("books").insert(book).select().single();
         if (error) { errors.push(`Row ${i + 1} (${rec["barcode"]}): ${errMsg(error)}`); continue; }
-        const copyRows = Array.from({ length: copies }, (_, k) => ({ book_id: data.id, accession: `${data.barcode}-${String(k + 1).padStart(3, "0")}` }));
+        const copyRows = Array.from({ length: copies }, (_, k) => {
+          const code = `${data.barcode}-${String(k + 1).padStart(3, "0")}`;
+          return { book_id: data.id, accession: code, barcode: code };
+        });
         const { error: e2 } = await supabase.from("book_copies").insert(copyRows);
         if (e2) { errors.push(`Row ${i + 1} (${rec["barcode"]}): copies failed — ${errMsg(e2)}`); continue; }
         ok++;
