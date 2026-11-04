@@ -20,6 +20,7 @@ const BOOK = {
 
 const COPY = { id: "c1", book_id: "b1", accession: "SCI-001", barcode: "SCI-001", status: "available", created_at: "2026-01-01T00:00:00Z" };
 
+const toast = vi.hoisted(() => vi.fn());
 const m = vi.hoisted(() => ({ lastUpdate: null as Record<string, unknown> | null, lastEq: null as [string, string] | null }));
 
 const from = vi.hoisted(() =>
@@ -45,7 +46,7 @@ const from = vi.hoisted(() =>
     const obj: Record<string, unknown> = {
       select: () => obj,
       update: (p: unknown) => { st.update = p; m.lastUpdate = p as Record<string, unknown>; return obj; },
-      eq: (col: string, val: string) => { st.eq = col; st.eqVal = val; m.lastEq = [col, val]; return obj; },
+      eq: (col: string, val: string) => { st.eq = col; st.eqVal = val; if (st.update !== undefined) m.lastEq = [col, val]; return obj; },
       or: (expr: string) => { st.or = expr; return obj; },
       order: async () => (table === "book_copies" && st.eq === "book_id" ? copiesList() : { data: [], error: null }),
       maybeSingle: resolveSingle,
@@ -66,11 +67,11 @@ const rpc = vi.hoisted(() => vi.fn());
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from, rpc } }));
 vi.mock("@/components/AppShell", () => ({ LibrarianShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: (...a: unknown[]) => toast(...a) } }));
 
 import { Route } from "@/routes/_authenticated/catalogue";
 
-afterEach(() => { cleanup(); from.mockClear(); rpc.mockClear(); m.lastUpdate = null; m.lastEq = null; });
+afterEach(() => { cleanup(); from.mockClear(); rpc.mockClear(); toast.mockReset(); m.lastUpdate = null; m.lastEq = null; });
 
 function renderCatalogue() {
   const Catalogue = Route.options.component;
@@ -113,24 +114,11 @@ describe("Catalogue barcode scanning", () => {
   });
 
   it("shows an error when no book matches the scanned code", async () => {
-    from.mockImplementation((table: string) => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: async () => ({ data: null, error: null }),
-          order: async () => ({ data: [], error: null }),
-        }),
-        or: () => ({
-          maybeSingle: async () => ({ data: null, error: null }),
-        }),
-        order: async () => ({ data: [], error: null }),
-      }),
-      order: async () => ({ data: [], error: null }),
-    }));
     renderCatalogue();
     const input = await screen.findByLabelText("Scan barcode");
     fireEvent.change(input, { target: { value: "NOPE" } });
     fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(screen.getByText("No book found for “NOPE”")).toBeInTheDocument());
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('No book found for \u201cNOPE\u201d'));
   });
 });
 
