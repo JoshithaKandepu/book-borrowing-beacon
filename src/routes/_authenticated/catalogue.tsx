@@ -63,7 +63,7 @@ function Catalogue() {
       if (!code) throw new Error("Scan or type a barcode first");
       const [{ data: book, error: e1 }, { data: copyRow, error: e2 }] = await Promise.all([
         supabase.from("books").select("*").eq("barcode", code).maybeSingle(),
-        supabase.from("book_copies").select("book_id").eq("accession", code).maybeSingle(),
+        supabase.from("book_copies").select("book_id").or(`accession.eq.${code},barcode.eq.${code}`).maybeSingle(),
       ]);
       if (e1) throw e1;
       if (e2) throw e2;
@@ -90,7 +90,10 @@ function Catalogue() {
       const { copies, ...book } = p.data;
       const { data, error } = await supabase.from("books").insert(book).select().single();
       if (error) throw error;
-      const rows = Array.from({ length: copies }, (_, i) => ({ book_id: data.id, accession: `${data.barcode}-${String(i + 1).padStart(3, "0")}` }));
+      const rows = Array.from({ length: copies }, (_, i) => {
+        const code = `${data.barcode}-${String(i + 1).padStart(3, "0")}`;
+        return { book_id: data.id, accession: code, barcode: code };
+      });
       const { error: e2 } = await supabase.from("book_copies").insert(rows);
       if (e2) throw e2;
     },
@@ -199,7 +202,10 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
     const n = Math.min(Math.max(parseInt(addN) || 0, 1), 500);
     const existing = copies.data ?? [];
     const max = existing.reduce((m, c) => Math.max(m, parseInt(c.accession.split("-").pop() ?? "0") || 0), 0);
-    const rows = Array.from({ length: n }, (_, i) => ({ book_id: book!.id, accession: `${book!.barcode}-${String(max + i + 1).padStart(3, "0")}` }));
+    const rows = Array.from({ length: n }, (_, i) => {
+      const code = `${book!.barcode}-${String(max + i + 1).padStart(3, "0")}`;
+      return { book_id: book!.id, accession: code, barcode: code };
+    });
     const { error } = await supabase.from("book_copies").insert(rows);
     if (error) { toast.error(errMsg(error)); return; }
     toast.success(`${n} copies added`);
@@ -355,7 +361,10 @@ function BulkUpload({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
         const { copies, ...book } = p.data;
         const { data, error } = await supabase.from("books").insert(book).select().single();
         if (error) { errors.push(`Row ${i + 1} (${rec["barcode"]}): ${errMsg(error)}`); continue; }
-        const copyRows = Array.from({ length: copies }, (_, k) => ({ book_id: data.id, accession: `${data.barcode}-${String(k + 1).padStart(3, "0")}` }));
+        const copyRows = Array.from({ length: copies }, (_, k) => {
+          const code = `${data.barcode}-${String(k + 1).padStart(3, "0")}`;
+          return { book_id: data.id, accession: code, barcode: code };
+        });
         const { error: e2 } = await supabase.from("book_copies").insert(copyRows);
         if (e2) { errors.push(`Row ${i + 1} (${rec["barcode"]}): copies failed — ${errMsg(e2)}`); continue; }
         ok++;
