@@ -27,7 +27,7 @@ const m = vi.hoisted(() => ({ lastUpdate: null as Record<string, unknown> | null
 const from = vi.hoisted(() =>
   vi.fn((table: string) => {
     const st: { eq?: string; eqVal?: string; or?: string; update?: unknown } = {};
-    const copiesList = () => ({ data: [COPY], error: null });
+    const copiesList = () => ({ data: copiesData.list ?? [COPY], error: null });
     const resolveSingle = async () => {
       if (table === "books") {
         if (st.eq === "barcode") return { data: st.eqVal === "SCI" ? BOOK : null, error: null };
@@ -73,7 +73,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: (...a: unknown[]) =
 import { Route } from "@/routes/_authenticated/catalogue";
 import { toast as sonnerToast } from "sonner";
 
-afterEach(() => { cleanup(); from.mockClear(); rpc.mockClear(); toast.mockReset(); m.lastUpdate = null; m.lastEq = null; });
+afterEach(() => { cleanup(); from.mockClear(); rpc.mockClear(); toast.mockReset(); m.lastUpdate = null; m.lastEq = null; copiesData.list = null; });
 
 function renderCatalogue() {
   const Catalogue = Route.options.component;
