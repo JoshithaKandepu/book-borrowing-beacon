@@ -136,3 +136,47 @@ describe("Per-copy barcodes", () => {
     expect(m.lastEq).toEqual(["id", "c1"]);
   });
 });
+
+describe("Edit book details", () => {
+  it("saves edited book details with a Save button", async () => {
+    rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
+    renderCatalogue();
+    const input = await screen.findByLabelText("Scan barcode");
+    fireEvent.change(input, { target: { value: "SCI" } });
+    fireEvent.submit(input.closest("form")!);
+    const titleField = await screen.findByLabelText("Title *");
+    fireEvent.change(titleField, { target: { value: "Science Today (2nd ed.)" } });
+    fireEvent.change(screen.getByLabelText("Location (S04-R02) *"), { target: { value: "S05-R01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    await waitFor(() =>
+      expect(m.lastUpdate).toEqual({
+        barcode: "SCI",
+        title: "Science Today (2nd ed.)",
+        author: "A. Author",
+        published_year: 2020,
+        subject: "Science",
+        class_level: "Class 4",
+        category: "Textbook",
+        price: 199,
+        location: "S05-R01",
+        threshold: 2,
+        source: "purchased",
+      }),
+    );
+    expect(m.lastEq).toEqual(["id", "b1"]);
+    expect(toast).toHaveBeenCalledWith("Book details saved");
+  });
+
+  it("blocks saving when a required field is cleared", async () => {
+    rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
+    renderCatalogue();
+    const input = await screen.findByLabelText("Scan barcode");
+    fireEvent.change(input, { target: { value: "SCI" } });
+    fireEvent.submit(input.closest("form")!);
+    const titleField = await screen.findByLabelText("Title *");
+    fireEvent.change(titleField, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    await waitFor(() => expect(screen.getByText("Title required")).toBeInTheDocument());
+    expect(m.lastUpdate).toBeNull();
+  });
+});
