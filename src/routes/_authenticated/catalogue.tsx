@@ -199,6 +199,45 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
   const qc = useQueryClient();
   const [addN, setAddN] = useState("1");
   const [confirm, setConfirm] = useState<{ title: string; label: string; run: () => Promise<void> } | null>(null);
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!book) return;
+    setForm({
+      barcode: book.barcode ?? "",
+      title: book.title ?? "",
+      author: book.author ?? "",
+      published_year: book.published_year != null ? String(book.published_year) : "",
+      subject: book.subject ?? "",
+      class_level: book.class_level ?? "",
+      category: book.category ?? "",
+      price: book.price != null ? String(book.price) : "",
+      location: book.location ?? "",
+      threshold: String(book.threshold ?? 2),
+      source: book.source ?? "purchased",
+    });
+    setSaveErr(null);
+  }, [book]);
+
+  const saveDetails = useMutation({
+    mutationFn: async () => {
+      if (!book) throw new Error("No book selected");
+      const p = editSchema.safeParse({ ...form, published_year: form["published_year"] || null });
+      if (!p.success) throw new Error(p.error.issues[0]?.message);
+      const { error } = await supabase.from("books").update(p.data).eq("id", book.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Book details saved"); setSaveErr(null); qc.invalidateQueries({ queryKey: ["books"] }); },
+    onError: (e) => setSaveErr(errMsg(e)),
+  });
+
+  const editField = (k: string, label: string, type = "text") => (
+    <div className="space-y-1">
+      <Label className="text-xs" htmlFor={`edit-${k}`}>{label}</Label>
+      <Input id={`edit-${k}`} type={type} className="h-8" value={form[k] ?? ""} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+    </div>
+  );
 
   const copies = useQuery({
     enabled: !!book,
