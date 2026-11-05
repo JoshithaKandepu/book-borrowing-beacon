@@ -140,6 +140,36 @@ describe("Per-copy barcodes", () => {
 });
 
 describe("Edit book details", () => {
+  it("updates per-copy barcodes when the book barcode changes", async () => {
+    rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
+    renderCatalogue();
+    const input = await screen.findByLabelText("Scan barcode");
+    fireEvent.change(input, { target: { value: "SCI" } });
+    fireEvent.submit(input.closest("form")!);
+    const barcodeField = await screen.findByLabelText("Barcode / unique ID *");
+    fireEvent.change(barcodeField, { target: { value: "SCI2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    await waitFor(() => expect(sonnerToast.success).toHaveBeenCalledWith("1 copy barcode updated to match the new barcode"));
+    expect(m.lastUpdate).toEqual({ barcode: "SCI2-001" });
+    expect(m.lastEq).toEqual(["id", "c1"]);
+  });
+
+  it("leaves a custom copy barcode unchanged when the book barcode changes", async () => {
+    rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
+    copiesData.list = [{ ...COPY, barcode: "CP-7" }];
+    renderCatalogue();
+    const input = await screen.findByLabelText("Scan barcode");
+    fireEvent.change(input, { target: { value: "SCI" } });
+    fireEvent.submit(input.closest("form")!);
+    const barcodeField = await screen.findByLabelText("Barcode / unique ID *");
+    fireEvent.change(barcodeField, { target: { value: "SCI2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    await waitFor(() => expect(sonnerToast.success).toHaveBeenCalledWith("Book details saved"));
+    expect(sonnerToast.success).not.toHaveBeenCalledWith(expect.stringContaining("copy barcode"));
+    expect(m.lastUpdate).toEqual({ barcode: "SCI2" });
+    expect(m.lastEq).toEqual(["id", "b1"]);
+  });
+
   it("saves edited book details with a Save button", async () => {
     rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
     renderCatalogue();
