@@ -19,6 +19,7 @@ const BOOK = {
 };
 
 const COPY = { id: "c1", book_id: "b1", accession: "SCI-001", barcode: "SCI-001", status: "available", created_at: "2026-01-01T00:00:00Z" };
+const copiesData = vi.hoisted(() => ({ list: null as Record<string, unknown>[] | null }));
 
 const toast = vi.hoisted(() => vi.fn());
 const m = vi.hoisted(() => ({ lastUpdate: null as Record<string, unknown> | null, lastEq: null as [string, string] | null }));
