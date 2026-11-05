@@ -289,13 +289,31 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
             <SheetHeader>
               <SheetTitle>{book.title}</SheetTitle>
             </SheetHeader>
-            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 px-4 text-sm">
-              <div className="text-muted-foreground">Barcode</div><div className="kbd-code">{book.barcode}</div>
-              <div className="text-muted-foreground">Author</div><div>{book.author || "—"}</div>
-              <div className="text-muted-foreground">Location</div><div className="kbd-code">{book.location}</div>
-              <div className="text-muted-foreground">Price</div><div>{rupees(Number(book.price))}</div>
-              <div className="text-muted-foreground">Threshold</div><div>{book.threshold} (scarce at or below)</div>
-              <div className="text-muted-foreground">Source</div><div className="capitalize">{book.source}</div>
+            {saveErr && <div className="mx-4 mt-2"><BlockBanner title={saveErr} /></div>}
+            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 px-4 text-sm">
+              {editField("barcode", "Barcode / unique ID *")}
+              <div className="col-span-2">{editField("title", "Title *")}</div>
+              {editField("author", "Author")}
+              {editField("published_year", "Published year", "number")}
+              {editField("subject", "Subject")}
+              {editField("class_level", "Class (e.g. Class 4)")}
+              {editField("category", "Category (Fiction…)")}
+              {editField("price", "Price (₹) *", "number")}
+              {editField("location", "Location (S04-R02) *")}
+              {editField("threshold", "Scarce threshold", "number")}
+              <div className="space-y-1">
+                <Label className="text-xs">Source</Label>
+                <select className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm" value={form["source"] ?? "purchased"} onChange={(e) => setForm({ ...form, source: e.target.value })}>
+                  <option value="purchased">Purchased</option>
+                  <option value="donated">Donated</option>
+                </select>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center gap-2 px-4">
+              <Button size="sm" onClick={() => saveDetails.mutate()} disabled={saveDetails.isPending}>
+                {saveDetails.isPending ? "Saving…" : "Save details"}
+              </Button>
+              <span className="text-xs text-muted-foreground">Saved edits apply everywhere in the library.</span>
             </div>
             <div className="mt-4 flex items-end gap-2 px-4">
               <div className="space-y-1">
