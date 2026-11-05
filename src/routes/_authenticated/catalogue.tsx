@@ -225,10 +225,27 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
       if (!book) throw new Error("No book selected");
       const p = editSchema.safeParse({ ...form, published_year: form["published_year"] || null });
       if (!p.success) throw new Error(p.error.issues[0]?.message);
+      const oldBarcode = book.barcode ?? "";
       const { error } = await supabase.from("books").update(p.data).eq("id", book.id);
       if (error) throw error;
+      // Keep per-copy barcodes in sync: copies still using the auto pattern from the old
+      // barcode (or their accession) follow the new one; custom barcodes are left alone.
+      if (p.data.barcode && oldBarcode && p.data.barcode !== oldBarcode) {
+        const { data: cps, error: ce } = await supabase.from("book_copies").select("id, accession, barcode").eq("book_id", book.id);
+        if (ce) throw ce;
+        const stale = (cps ?? []).filter((c) => !c.barcode || c.barcode === c.accession || c.barcode.startsWith(`${oldBarcode}-`));
+        await Promise.all(
+          stale.map((c) => {
+            const suffix = c.accession.split("-").pop() ?? "";
+            const nb = `${p.data.barcode}-${suffix}`;
+            if (nb === c.barcode) return Promise.resolve();
+            return supabase.from("book_copies").update({ barcode: nb }).eq("id", c.id).then((r: { error: unknown }) => { if (r.error) throw r.error; });
+          }),
+        );
+        if (stale.length) toast.success(`${stale.length} copy barcode${stale.length > 1 ? "s" : ""} updated to match the new barcode`);
+      }
     },
-    onSuccess: () => { toast.success("Book details saved"); setSaveErr(null); qc.invalidateQueries({ queryKey: ["books"] }); },
+    onSuccess: () => { toast.success("Book details saved"); setSaveErr(null); refresh(); },
     onError: (e) => setSaveErr(errMsg(e)),
   });
 
