@@ -70,6 +70,7 @@ vi.mock("@/components/AppShell", () => ({ LibrarianShell: ({ children }: { child
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: (...a: unknown[]) => toast(...a) } }));
 
 import { Route } from "@/routes/_authenticated/catalogue";
+import { toast as sonnerToast } from "sonner";
 
 afterEach(() => { cleanup(); from.mockClear(); rpc.mockClear(); toast.mockReset(); m.lastUpdate = null; m.lastEq = null; });
 
@@ -164,7 +165,7 @@ describe("Edit book details", () => {
       }),
     );
     expect(m.lastEq).toEqual(["id", "b1"]);
-    expect(toast).toHaveBeenCalledWith("Book details saved");
+    expect(sonnerToast.success).toHaveBeenCalledWith("Book details saved");
   });
 
   it("blocks saving when a required field is cleared", async () => {
