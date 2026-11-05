@@ -91,8 +91,8 @@ describe("Catalogue barcode scanning", () => {
     fireEvent.change(input, { target: { value: "SCI" } });
     fireEvent.submit(input.closest("form")!);
     await waitFor(() => expect(screen.getByText(/Science Today/)).toBeInTheDocument());
-    expect(screen.getByText("SCI")).toBeInTheDocument();
-    expect(screen.getByText("S04-R02")).toBeInTheDocument();
+    expect(screen.getByLabelText("Barcode / unique ID *")).toHaveValue("SCI");
+    expect(screen.getByLabelText("Location (S04-R02) *")).toHaveValue("S04-R02");
   });
 
   it("finds the book when a copy accession number is scanned", async () => {

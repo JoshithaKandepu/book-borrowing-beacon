@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { errMsg, rupees, type Copy } from "@/lib/library";
+import { errMsg, type Copy } from "@/lib/library";
 
 export const Route = createFileRoute("/_authenticated/catalogue")({
   head: () => ({
