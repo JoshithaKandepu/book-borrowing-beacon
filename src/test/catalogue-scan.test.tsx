@@ -70,6 +70,7 @@ vi.mock("@/components/AppShell", () => ({ LibrarianShell: ({ children }: { child
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: (...a: unknown[]) => toast(...a) } }));
 
 import { Route } from "@/routes/_authenticated/catalogue";
+import { toast as sonnerToast } from "sonner";
 
 afterEach(() => { cleanup(); from.mockClear(); rpc.mockClear(); toast.mockReset(); m.lastUpdate = null; m.lastEq = null; });
 
@@ -91,8 +92,8 @@ describe("Catalogue barcode scanning", () => {
     fireEvent.change(input, { target: { value: "SCI" } });
     fireEvent.submit(input.closest("form")!);
     await waitFor(() => expect(screen.getByText(/Science Today/)).toBeInTheDocument());
-    expect(screen.getByText("SCI")).toBeInTheDocument();
-    expect(screen.getByText("S04-R02")).toBeInTheDocument();
+    expect(screen.getByLabelText("Barcode / unique ID *")).toHaveValue("SCI");
+    expect(screen.getByLabelText("Location (S04-R02) *")).toHaveValue("S04-R02");
   });
 
   it("finds the book when a copy accession number is scanned", async () => {
@@ -134,5 +135,49 @@ describe("Per-copy barcodes", () => {
     fireEvent.blur(barcodeField);
     await waitFor(() => expect(m.lastUpdate).toEqual({ barcode: "CP-7" }));
     expect(m.lastEq).toEqual(["id", "c1"]);
+  });
+});
+
+describe("Edit book details", () => {
+  it("saves edited book details with a Save button", async () => {
+    rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
+    renderCatalogue();
+    const input = await screen.findByLabelText("Scan barcode");
+    fireEvent.change(input, { target: { value: "SCI" } });
+    fireEvent.submit(input.closest("form")!);
+    const titleField = await screen.findByLabelText("Title *");
+    fireEvent.change(titleField, { target: { value: "Science Today (2nd ed.)" } });
+    fireEvent.change(screen.getByLabelText("Location (S04-R02) *"), { target: { value: "S05-R01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    await waitFor(() =>
+      expect(m.lastUpdate).toEqual({
+        barcode: "SCI",
+        title: "Science Today (2nd ed.)",
+        author: "A. Author",
+        published_year: 2020,
+        subject: "Science",
+        class_level: "Class 4",
+        category: "Textbook",
+        price: 199,
+        location: "S05-R01",
+        threshold: 2,
+        source: "purchased",
+      }),
+    );
+    expect(m.lastEq).toEqual(["id", "b1"]);
+    expect(sonnerToast.success).toHaveBeenCalledWith("Book details saved");
+  });
+
+  it("blocks saving when a required field is cleared", async () => {
+    rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
+    renderCatalogue();
+    const input = await screen.findByLabelText("Scan barcode");
+    fireEvent.change(input, { target: { value: "SCI" } });
+    fireEvent.submit(input.closest("form")!);
+    const titleField = await screen.findByLabelText("Title *");
+    fireEvent.change(titleField, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    await waitFor(() => expect(screen.getByText("Title required")).toBeInTheDocument());
+    expect(m.lastUpdate).toBeNull();
   });
 });

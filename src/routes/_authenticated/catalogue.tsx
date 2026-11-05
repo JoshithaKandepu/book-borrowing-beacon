@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Plus, ScanLine, Upload } from "lucide-react";
@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { errMsg, rupees, type Copy } from "@/lib/library";
+import { errMsg, type Copy } from "@/lib/library";
 
 export const Route = createFileRoute("/_authenticated/catalogue")({
   head: () => ({
@@ -43,6 +43,20 @@ const bookSchema = z.object({
   threshold: z.coerce.number().int().min(0).max(1000),
   source: z.enum(["purchased", "donated"]),
   copies: z.coerce.number().int().min(1).max(500),
+});
+
+const editSchema = z.object({
+  barcode: z.string().trim().min(1, "Barcode required").max(40),
+  title: z.string().trim().min(1, "Title required").max(200),
+  author: z.string().trim().max(120),
+  published_year: z.coerce.number().int().min(1000).max(2100).nullable(),
+  subject: z.string().trim().max(80),
+  class_level: z.string().trim().max(40),
+  category: z.string().trim().max(60),
+  price: z.coerce.number().positive("Price is required"),
+  location: z.string().trim().min(1, "Location required").max(40),
+  threshold: z.coerce.number().int().min(0).max(1000),
+  source: z.enum(["purchased", "donated"]),
 });
 
 const empty = { barcode: "", title: "", author: "", published_year: "", subject: "", class_level: "", category: "", price: "", location: "", threshold: "2", source: "purchased", copies: "1" };
@@ -185,6 +199,45 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
   const qc = useQueryClient();
   const [addN, setAddN] = useState("1");
   const [confirm, setConfirm] = useState<{ title: string; label: string; run: () => Promise<void> } | null>(null);
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!book) return;
+    setForm({
+      barcode: book.barcode ?? "",
+      title: book.title ?? "",
+      author: book.author ?? "",
+      published_year: book.published_year != null ? String(book.published_year) : "",
+      subject: book.subject ?? "",
+      class_level: book.class_level ?? "",
+      category: book.category ?? "",
+      price: book.price != null ? String(book.price) : "",
+      location: book.location ?? "",
+      threshold: String(book.threshold ?? 2),
+      source: book.source ?? "purchased",
+    });
+    setSaveErr(null);
+  }, [book]);
+
+  const saveDetails = useMutation({
+    mutationFn: async () => {
+      if (!book) throw new Error("No book selected");
+      const p = editSchema.safeParse({ ...form, published_year: form["published_year"] || null });
+      if (!p.success) throw new Error(p.error.issues[0]?.message);
+      const { error } = await supabase.from("books").update(p.data).eq("id", book.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Book details saved"); setSaveErr(null); qc.invalidateQueries({ queryKey: ["books"] }); },
+    onError: (e) => setSaveErr(errMsg(e)),
+  });
+
+  const editField = (k: string, label: string, type = "text") => (
+    <div className="space-y-1">
+      <Label className="text-xs" htmlFor={`edit-${k}`}>{label}</Label>
+      <Input id={`edit-${k}`} type={type} className="h-8" value={form[k] ?? ""} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+    </div>
+  );
 
   const copies = useQuery({
     enabled: !!book,
@@ -236,13 +289,31 @@ function BookSheet({ book, onClose }: { book: BookRow | null; onClose: () => voi
             <SheetHeader>
               <SheetTitle>{book.title}</SheetTitle>
             </SheetHeader>
-            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 px-4 text-sm">
-              <div className="text-muted-foreground">Barcode</div><div className="kbd-code">{book.barcode}</div>
-              <div className="text-muted-foreground">Author</div><div>{book.author || "—"}</div>
-              <div className="text-muted-foreground">Location</div><div className="kbd-code">{book.location}</div>
-              <div className="text-muted-foreground">Price</div><div>{rupees(Number(book.price))}</div>
-              <div className="text-muted-foreground">Threshold</div><div>{book.threshold} (scarce at or below)</div>
-              <div className="text-muted-foreground">Source</div><div className="capitalize">{book.source}</div>
+            {saveErr && <div className="mx-4 mt-2"><BlockBanner title={saveErr} /></div>}
+            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 px-4 text-sm">
+              {editField("barcode", "Barcode / unique ID *")}
+              <div className="col-span-2">{editField("title", "Title *")}</div>
+              {editField("author", "Author")}
+              {editField("published_year", "Published year", "number")}
+              {editField("subject", "Subject")}
+              {editField("class_level", "Class (e.g. Class 4)")}
+              {editField("category", "Category (Fiction…)")}
+              {editField("price", "Price (₹) *", "number")}
+              {editField("location", "Location (S04-R02) *")}
+              {editField("threshold", "Scarce threshold", "number")}
+              <div className="space-y-1">
+                <Label className="text-xs">Source</Label>
+                <select className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm" value={form["source"] ?? "purchased"} onChange={(e) => setForm({ ...form, source: e.target.value })}>
+                  <option value="purchased">Purchased</option>
+                  <option value="donated">Donated</option>
+                </select>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center gap-2 px-4">
+              <Button size="sm" onClick={() => saveDetails.mutate()} disabled={saveDetails.isPending}>
+                {saveDetails.isPending ? "Saving…" : "Save details"}
+              </Button>
+              <span className="text-xs text-muted-foreground">Saved edits apply everywhere in the library.</span>
             </div>
             <div className="mt-4 flex items-end gap-2 px-4">
               <div className="space-y-1">
