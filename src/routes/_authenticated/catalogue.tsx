@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Plus, ScanLine, Upload } from "lucide-react";
@@ -43,6 +43,20 @@ const bookSchema = z.object({
   threshold: z.coerce.number().int().min(0).max(1000),
   source: z.enum(["purchased", "donated"]),
   copies: z.coerce.number().int().min(1).max(500),
+});
+
+const editSchema = z.object({
+  barcode: z.string().trim().min(1, "Barcode required").max(40),
+  title: z.string().trim().min(1, "Title required").max(200),
+  author: z.string().trim().max(120),
+  published_year: z.coerce.number().int().min(1000).max(2100).nullable(),
+  subject: z.string().trim().max(80),
+  class_level: z.string().trim().max(40),
+  category: z.string().trim().max(60),
+  price: z.coerce.number().positive("Price is required"),
+  location: z.string().trim().min(1, "Location required").max(40),
+  threshold: z.coerce.number().int().min(0).max(1000),
+  source: z.enum(["purchased", "donated"]),
 });
 
 const empty = { barcode: "", title: "", author: "", published_year: "", subject: "", class_level: "", category: "", price: "", location: "", threshold: "2", source: "purchased", copies: "1" };
