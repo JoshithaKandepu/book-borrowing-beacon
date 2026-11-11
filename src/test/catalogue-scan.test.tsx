@@ -167,7 +167,7 @@ describe("Edit book details", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
     await waitFor(() => expect(sonnerToast.success).toHaveBeenCalledWith("Book details saved"));
     expect(sonnerToast.success).not.toHaveBeenCalledWith(expect.stringContaining("copy barcode"));
-    expect(m.lastUpdate).toEqual({ barcode: "SCI2" });
+    expect(m.lastUpdate).toMatchObject({ barcode: "SCI2", title: "Science Today" });
     expect(m.lastEq).toEqual(["id", "b1"]);
   });
 
