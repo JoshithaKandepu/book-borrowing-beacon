@@ -56,6 +56,8 @@ function Desk() {
 
   const [memberCode, setMemberCode] = useState("");
   const [copyCode, setCopyCode] = useState("");
+  const [issueScanCode, setIssueScanCode] = useState("");
+  const [issueScanErr, setIssueScanErr] = useState<string | null>(null);
   const [issueErr, setIssueErr] = useState<string | null>(null);
   const [issued, setIssued] = useState<IssueResult | null>(null);
   const [override, setOverride] = useState<string | null>(null);
@@ -67,6 +69,7 @@ function Desk() {
   const [scanCode, setScanCode] = useState("");
   const [scanFound, setScanFound] = useState<ScanResult | null>(null);
   const scanRef = useRef<HTMLInputElement>(null);
+  const issueScanRef = useRef<HTMLInputElement>(null);
   const [conditionConfirm, setConditionConfirm] = useState<{ code: string; condition: "lost" | "damaged" } | null>(null);
 
   const member = useMemberLookup(memberCode);
@@ -113,6 +116,36 @@ function Desk() {
       if (msg.startsWith("OVERRIDE:")) setOverride(msg.replace("OVERRIDE:", "").trim());
       else setIssueErr(msg);
     },
+  });
+
+  const issueScan = useMutation({
+    mutationFn: async (raw: string) => {
+      const code = raw.trim();
+      if (!code) throw new Error("Scan or type a barcode first");
+      const { data: byAccession, error: accessionError } = await supabase
+        .from("book_copies")
+        .select("accession")
+        .eq("accession", code)
+        .maybeSingle();
+      if (accessionError) throw accessionError;
+      if (byAccession) return byAccession.accession as string;
+      const { data: byBarcode, error: barcodeError } = await supabase
+        .from("book_copies")
+        .select("accession")
+        .eq("barcode", code)
+        .maybeSingle();
+      if (barcodeError) throw barcodeError;
+      // Keep book-level barcodes intact; issue_book can select an available copy for them.
+      return (byBarcode?.accession as string | undefined) ?? code;
+    },
+    onSuccess: (code) => {
+      setCopyCode(code);
+      setIssueScanCode("");
+      setIssueScanErr(null);
+      setIssueErr(null);
+      issueScanRef.current?.focus();
+    },
+    onError: (error) => setIssueScanErr(errMsg(error)),
   });
 
   const ret = useMutation({
@@ -213,6 +246,26 @@ function Desk() {
         <section className="panel">
           <div className="panel-title">Issue book</div>
           <form
+            className="flex items-end gap-2 border-b p-4 pb-3"
+            onSubmit={(e) => { e.preventDefault(); issueScan.mutate(issueScanCode); }}
+          >
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="issue-scan" className="text-xs">Scan issue barcode</Label>
+              <Input
+                id="issue-scan"
+                ref={issueScanRef}
+                className="kbd-code"
+                value={issueScanCode}
+                onChange={(e) => { setIssueScanCode(e.target.value); setIssueScanErr(null); }}
+                placeholder="Scan a copy or book barcode, then Enter"
+                autoComplete="off"
+              />
+            </div>
+            <Button type="button" variant="outline" onClick={() => issueScan.mutate(issueScanCode)} disabled={issueScan.isPending}>
+              <ScanLine /> {issueScan.isPending ? "Looking up…" : "Use barcode"}
+            </Button>
+          </form>
+          <form
             className="space-y-4 p-4"
             onSubmit={(e) => { e.preventDefault(); setIssueErr(null); issue.mutate({ override: false }); }}
           >
@@ -222,11 +275,12 @@ function Desk() {
                 <Input className="kbd-code" value={memberCode} onChange={(e) => { setMemberCode(e.target.value); setIssueErr(null); setIssued(null); }} placeholder="M1001" autoFocus />
               </div>
               <div className="space-y-1.5">
-                <Label>Copy accession or book barcode</Label>
-                <Input className="kbd-code" value={copyCode} onChange={(e) => { setCopyCode(e.target.value); setIssueErr(null); }} placeholder="BK0001-001" />
+                <Label htmlFor="issue-copy-code">Copy accession or book barcode</Label>
+                <Input id="issue-copy-code" className="kbd-code" value={copyCode} onChange={(e) => { setCopyCode(e.target.value); setIssueErr(null); }} placeholder="BK0001-001" />
               </div>
             </div>
 
+            {issueScanErr && <BlockBanner title={issueScanErr} />}
             {memberCode.trim().length >= 2 && member.isFetched && !m && (
               <BlockBanner title={`Cannot issue: no member with ID ${memberCode.trim().toUpperCase()}`} />
             )}

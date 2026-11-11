@@ -28,6 +28,8 @@ const from = vi.hoisted(() =>
         const acc = f("accession");
         if (acc === "SCI-001") return { data: { id: "c1", accession: acc }, error: null };
         if (acc === "OLD-001") return { data: { id: "c2", accession: acc }, error: null };
+        const barcode = f("barcode");
+        if (barcode === "CP-1") return { data: { id: "c1", accession: "SCI-001" }, error: null };
         return { data: null, error: null };
       }
       if (table === "books") return { data: f("barcode") === "SCI" ? { id: "b1" } : null, error: null };
@@ -79,6 +81,28 @@ async function scan(code: string) {
   fireEvent.change(input, { target: { value: code } });
   fireEvent.submit(input.closest("form")!);
 }
+
+async function scanForIssue(code: string) {
+  const input = await screen.findByLabelText("Scan issue barcode");
+  fireEvent.change(input, { target: { value: code } });
+  const form = input.closest("form");
+  if (!form) throw new Error("Issue barcode form missing");
+  fireEvent.submit(form);
+}
+
+describe("Desk issue scanning", () => {
+  it("maps an individual copy barcode to its accession", async () => {
+    renderDesk();
+    await scanForIssue("CP-1");
+    await waitFor(() => expect(screen.getByLabelText("Copy accession or book barcode")).toHaveValue("SCI-001"));
+  });
+
+  it("keeps a book barcode for issue_book to select an available copy", async () => {
+    renderDesk();
+    await scanForIssue("SCI");
+    await waitFor(() => expect(screen.getByLabelText("Copy accession or book barcode")).toHaveValue("SCI"));
+  });
+});
 
 describe("Desk return scanning", () => {
   it("prefills the return and shows loan details when a copy accession is scanned", async () => {

@@ -1,4 +1,7 @@
 # Current tasks
+- [x] Add barcode scanning beside Issue book and route copy barcodes to their accession.
+- [x] Keep book-level barcode scans compatible with issue_book's available-copy selection.
+- [x] Test the Desk issue scan flow and confirm a clean preview build.
 - [x] Label returned-book payment action Late fees paid and verify recording a payment.
 - [x] Add Lost and Damaged options beside Return book, with confirmation and safe circulation updates.
 - [x] Verify the new options and check preview errors.
