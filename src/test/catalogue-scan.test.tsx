@@ -157,6 +157,7 @@ describe("Edit book details", () => {
   it("leaves a custom copy barcode unchanged when the book barcode changes", async () => {
     rpc.mockResolvedValue({ data: [{ book_id: "b1", total: 3, available: 2, issued: 1, on_hold: 0, active_holds: 0 }], error: null });
     copiesData.list = [{ ...COPY, barcode: "CP-7" }];
+    vi.mocked(sonnerToast.success).mockClear();
     renderCatalogue();
     const input = await screen.findByLabelText("Scan barcode");
     fireEvent.change(input, { target: { value: "SCI" } });
