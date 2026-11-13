@@ -64,6 +64,7 @@ const from = vi.hoisted(() =>
 );
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from, rpc: vi.fn() } }));
+vi.mock("@/components/BookSearch", () => ({ useBooks: () => ({ data: [{ id: "b1", barcode: "SCI", title: "Science Today", author: "A. Author", avail: { available: 2, total: 3 } }], isLoading: false }) }));
 vi.mock("@/components/AppShell", () => ({ LibrarianShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/lib/library", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/library")>(), useSettings: () => ({ data: { fine_per_day: 5 } }) }));
 import { Route } from "@/routes/_authenticated/desk";
@@ -91,6 +92,14 @@ async function scanForIssue(code: string) {
 }
 
 describe("Desk issue scanning", () => {
+  it("selects a book by name and fills its book barcode for issuing", async () => {
+    renderDesk();
+    fireEvent.change(screen.getByLabelText("Find by book name"), { target: { value: "Science" } });
+    fireEvent.click(screen.getByRole("button", { name: /Science Today/ }));
+    await waitFor(() => expect(screen.getByLabelText("Copy accession or book barcode")).toHaveValue("SCI"));
+    expect(screen.getByLabelText("Find by book name")).toHaveValue("");
+  });
+
   it("maps an individual copy barcode to its accession", async () => {
     renderDesk();
     await scanForIssue("CP-1");

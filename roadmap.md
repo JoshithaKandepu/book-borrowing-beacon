@@ -1,4 +1,6 @@
 # Current tasks
+- [x] Add Desk issue lookup by book title or author alongside barcode entry and scanning.
+- [x] Test choosing a title fills the matching book barcode for issue.
 - [x] Add Reports sections counting returned books with and without fines, with separate title lists.
 - [x] Test fine/no-fine counts, title grouping, and exclusion of books not yet returned.
 - [x] Add barcode scanning beside Issue book and route copy barcodes to their accession.

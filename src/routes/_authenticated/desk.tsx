@@ -5,6 +5,7 @@ import { CircleHelp, ScanLine, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { LibrarianShell } from "@/components/AppShell";
+import { useBooks } from "@/components/BookSearch";
 import { BlockBanner } from "@/components/BlockBanner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,7 @@ function Desk() {
 
   const [memberCode, setMemberCode] = useState("");
   const [copyCode, setCopyCode] = useState("");
+  const [bookName, setBookName] = useState("");
   const [issueScanCode, setIssueScanCode] = useState("");
   const [issueScanErr, setIssueScanErr] = useState<string | null>(null);
   const [issueErr, setIssueErr] = useState<string | null>(null);
@@ -73,6 +75,10 @@ function Desk() {
   const [conditionConfirm, setConditionConfirm] = useState<{ code: string; condition: "lost" | "damaged" } | null>(null);
 
   const member = useMemberLookup(memberCode);
+  const catalogue = useBooks();
+  const bookMatches = (catalogue.data ?? []).filter((book) =>
+    [book.title, book.author].some((value) => value?.toLowerCase().includes(bookName.trim().toLowerCase())),
+  ).slice(0, 8);
   const m = member.data;
   const activeLoans = m?.loans.filter((l) => !l.returned_at) ?? [];
   const limit = m?.profile.member_type === "staff" ? s?.staff_limit ?? 5 : s?.student_limit ?? 2;
@@ -147,6 +153,13 @@ function Desk() {
     },
     onError: (error) => setIssueScanErr(errMsg(error)),
   });
+
+  const chooseBook = (barcode: string) => {
+    setCopyCode(barcode);
+    setBookName("");
+    setIssueErr(null);
+    setIssueScanErr(null);
+  };
 
   const ret = useMutation({
     mutationFn: async (opts: { code: string; condition?: "lost" | "damaged" }) => {
@@ -265,6 +278,41 @@ function Desk() {
               <ScanLine /> {issueScan.isPending ? "Looking up…" : "Use barcode"}
             </Button>
           </form>
+          <div className="space-y-2 border-b p-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="issue-book-name" className="text-xs">Find by book name</Label>
+              <Input
+                id="issue-book-name"
+                value={bookName}
+                onChange={(e) => setBookName(e.target.value)}
+                placeholder="Search title or author"
+                autoComplete="off"
+              />
+            </div>
+            {bookName.trim() && (
+              <div className="max-h-56 overflow-y-auto rounded border" aria-label="Book search results">
+                {catalogue.isLoading ? (
+                  <p className="px-3 py-2 text-sm text-muted-foreground">Searching catalogue…</p>
+                ) : bookMatches.length === 0 ? (
+                  <p className="px-3 py-2 text-sm text-muted-foreground">No books match “{bookName}”.</p>
+                ) : bookMatches.map((book) => (
+                  <Button
+                    key={book.id}
+                    type="button"
+                    variant="ghost"
+                    className="h-auto w-full justify-between rounded-none border-b px-3 py-2 text-left last:border-b-0"
+                    onClick={() => chooseBook(book.barcode)}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{book.title}</span>
+                      {book.author && <span className="block truncate text-xs text-muted-foreground">{book.author}</span>}
+                    </span>
+                    <span className="kbd-code shrink-0 pl-3 text-xs text-muted-foreground">{book.avail.available} available</span>
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
           <form
             className="space-y-4 p-4"
             onSubmit={(e) => { e.preventDefault(); setIssueErr(null); issue.mutate({ override: false }); }}
