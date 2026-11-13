@@ -1,4 +1,6 @@
 # Current tasks
+- [x] Add Reports sections counting returned books with and without fines, with separate title lists.
+- [x] Test fine/no-fine counts, title grouping, and exclusion of books not yet returned.
 - [x] Add barcode scanning beside Issue book and route copy barcodes to their accession.
 - [x] Keep book-level barcode scans compatible with issue_book's available-copy selection.
 - [x] Test the Desk issue scan flow and confirm a clean preview build.
