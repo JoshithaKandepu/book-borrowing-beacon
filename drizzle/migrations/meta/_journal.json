@@ -29,6 +29,13 @@
       "when": 1793610788442,
       "tag": "0003_copy_barcodes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796292340638,
+      "tag": "0004_tighten_catalogue_and_settings_reads",
+      "breakpoints": true
     }
   ]
 }
