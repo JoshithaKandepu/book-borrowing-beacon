@@ -23,6 +23,7 @@ export type Database = {
           id: string
           status: Database["public"]["Enums"]["copy_status"]
         }
+        ComputedFields: never
         Insert: {
           accession: string
           barcode?: string | null
@@ -65,6 +66,7 @@ export type Database = {
           threshold: number
           title: string
         }
+        ComputedFields: never
         Insert: {
           author?: string
           barcode: string
@@ -108,6 +110,7 @@ export type Database = {
           ready_at: string | null
           status: Database["public"]["Enums"]["hold_status"]
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           copy_id?: string | null
@@ -165,6 +168,7 @@ export type Database = {
           student_limit: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           fine_per_day?: number
           hold_percent?: number
@@ -206,6 +210,7 @@ export type Database = {
           return_condition: string | null
           returned_at: string | null
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           copy_id: string
@@ -269,6 +274,7 @@ export type Database = {
           member_code: string
           member_type: Database["public"]["Enums"]["member_type"]
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           class_name?: string | null
@@ -297,6 +303,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -316,7 +323,7 @@ export type Database = {
     Functions: {
       allocate_holds: { Args: { _book: string }; Returns: undefined }
       book_availability: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active_holds: number
           available: number
@@ -333,7 +340,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_librarian: { Args: never; Returns: boolean }
+      is_librarian: { Args: Record<PropertyKey, never>; Returns: boolean }
       issue_book: {
         Args: {
           _copy_code: string
