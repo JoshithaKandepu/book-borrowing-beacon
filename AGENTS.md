@@ -18,3 +18,4 @@
 - Librarian role is in `user_roles`; first signup becomes librarian. Why: bootstrap without manual DB edits.
 - Signed-in pages live under `src/routes/_authenticated/`; librarian pages wrap in `LibrarianShell`, members in `MemberShell`.
 - Reading recommendations use an authenticated server function with AI Gateway; eligibility and catalogue membership are validated server-side, and book details always come from catalogue rows. Why: prevents bypassed access checks and invented book results.
+- Member accounts are created with the Auth service, but profile IDs are updated through the authenticated librarian client. Why: the profile guard must validate the acting librarian before saving sign-in IDs and member details.

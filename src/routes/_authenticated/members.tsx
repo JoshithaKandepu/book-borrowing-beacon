@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Search, UserPlus } from "lucide-react";
+import { RefreshCw, Search, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LibrarianShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { errMsg, fmtDate, useMe, type Profile } from "@/lib/library";
-import { addMember } from "@/lib/members.functions";
+import { addMember, syncMemberLoginIds } from "@/lib/members.functions";
 
 export const Route = createFileRoute("/_authenticated/members")({
   head: () => ({
@@ -33,6 +33,21 @@ function Members() {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<Profile | null>(null);
   const [adding, setAdding] = useState(false);
+  const qc = useQueryClient();
+  const syncIds = useMutation({
+    mutationFn: () => syncMemberLoginIds(),
+    onSuccess: ({ updated, conflicts }) => {
+      qc.invalidateQueries({ queryKey: ["members"] });
+      if (conflicts > 0) {
+        toast.error(`Updated ${updated} sign-in ID${updated === 1 ? "" : "s"}; ${conflicts} could not be changed because of duplicate IDs.`);
+      } else if (updated > 0) {
+        toast.success(`Updated ${updated} sign-in ID${updated === 1 ? "" : "s"}.`);
+      } else {
+        toast.info("All sign-in IDs already match.");
+      }
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
   const data = useQuery({
     queryKey: ["members"],
     queryFn: async () => {
@@ -54,9 +69,14 @@ function Members() {
     <LibrarianShell
       title="Members"
       actions={
-        <Button size="sm" onClick={() => setAdding(true)}>
-          <UserPlus /> Add member
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => syncIds.mutate()} disabled={syncIds.isPending}>
+            <RefreshCw className={syncIds.isPending ? "animate-spin" : undefined} /> Sync sign-in IDs
+          </Button>
+          <Button size="sm" onClick={() => setAdding(true)}>
+            <UserPlus /> Add member
+          </Button>
+        </div>
       }
     >
       <div className="relative mb-3 max-w-md">
